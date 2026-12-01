@@ -249,8 +249,11 @@ __declspec(dllimport) int cm_cmp_compare_units(void* h, const wchar_t** inputs, 
 __declspec(dllimport) const wchar_t* cm_cmp_item(void* h, int idx);
 
 // ---- Settings (TMMF) & language (LERF) ----
-// Native dependencies (log.dll, config.dll, tmmf.dll, lerf.dll) are loaded from the
-// directory that contains CalcManager.dll — no absolute paths are used.
+// Native dependencies (log.dll, config.dll, tmmf.dll, lerf.dll) are resolved through
+// the shared HDLL tree first — the directory named by the environment variable HDLL,
+// HDLL_DIR or MD_HDLL, in that priority, searched as <root>, <root>\app, \core, \doc,
+// \tools — and fall back to the directory that contains CalcManager.dll. No absolute
+// path is used anywhere, so a machine-wide install and a private copy both work.
 // Call once before any other call; safe to call repeatedly.
 // Returns 1 when config.dll is usable, 0 when it is absent (everything degrades to
 // a no-op, the arithmetic API keeps working).
@@ -261,7 +264,7 @@ __declspec(dllimport) int cm_native_init(void);
 // the TMMF settings file.
 __declspec(dllimport) void cm_set_output_format(unsigned int radix, int precision, int scientific);
 
-// Logging: cm_log_start loads log.dll from the module directory, cm_log_stop
+// Logging: cm_log_start loads log.dll through the same resolution, cm_log_stop
 // flushes it, cm_set_log_enabled turns recording on/off (the cache still works).
 __declspec(dllimport) int cm_log_start(void);
 __declspec(dllimport) void cm_log_stop(void);
@@ -269,6 +272,20 @@ __declspec(dllimport) void cm_set_log_enabled(int enable);
 
 // Directory CalcManager.dll was loaded from (UTF-8, do not free).
 __declspec(dllimport) const char* cm_module_dir(void);
+
+// ---- dependency resolution status ----
+// Root of the shared HDLL tree, UTF-8 and empty when no variable names an existing
+// directory. cm_dep_root_ready is 1 in that case, 0 otherwise.
+__declspec(dllimport) const char* cm_dep_root(void);
+__declspec(dllimport) int cm_dep_root_ready(void);
+
+// Full path a dependency DLL resolves to (UTF-8), returns the byte count written or
+// -1 when the file is nowhere. cm_dep_ready reports presence as 1/0, and
+// cm_dep_source says which half served it: 1 = HDLL tree, 0 = module directory,
+// -1 = missing. Use these to find out which copy a process is actually running.
+__declspec(dllimport) int cm_dep_path(const char* name, char* out, int size);
+__declspec(dllimport) int cm_dep_ready(const char* name);
+__declspec(dllimport) int cm_dep_source(const char* name);
 
 // Settings are persisted by config.dll as TMMF (key=value). cm_settings_get writes
 // the value into out and returns a status code (non-negative on success, negative
@@ -302,7 +319,7 @@ __declspec(dllimport) const wchar_t* cm_msg_w(const char* id);
 // operators become ASCII, ×/÷/− become *, /, -, and letters are lowercased.
 // cm_memo_normalize exposes that same function so a host can display the key.
 
-#define CM_VERSION      "0.6"
+#define CM_VERSION      "0.7"
 #define CM_MEMO_BASELINE "calc_memo.tmmf"
 #define CM_MEMO_RUNTIME  "calc_memo.user.tmmf"
 

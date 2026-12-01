@@ -11,6 +11,7 @@
 // missing every entry point degrades to a no-op instead of failing the load.
 
 #include "native_runtime.h"
+#include "hdll_locator.h"
 
 #include <cstring>
 #include <map>
@@ -59,6 +60,56 @@ __declspec(dllexport) const char* cm_module_dir()
     return bm_runtime::module_dir();
 }
 
+// ---- dependency resolution (HDLL tree first, module directory as fallback) ----
+
+// Single C entry used by calc_log.cpp as well, so the log half and the settings
+// half can never end up using two different copies of the same dependency.
+HMODULE calc_load_dependency(const char* name)
+{
+    return bm_runtime::load_dependency(name);
+}
+
+// Root of the shared HDLL tree, empty when no HDLL/HDLL_DIR/MD_HDLL variable
+// names an existing directory.
+__declspec(dllexport) const char* cm_dep_root()
+{
+    return bm_hdll::root();
+}
+
+__declspec(dllexport) int cm_dep_root_ready()
+{
+    return bm_hdll::root_ready();
+}
+
+// Full path a dependency resolves to, UTF-8, -1 when it is nowhere.
+__declspec(dllexport) int cm_dep_path(const char* name, char* out, int size)
+{
+    if (!name || !out || size <= 0) return -1;
+    out[0] = '\0';
+    std::string path = bm_runtime::dependency_path(name);
+    if (path.empty()) return -1;
+    int n = (int)path.size();
+    if (n > size - 1) n = size - 1;
+    std::memcpy(out, path.c_str(), (size_t)n);
+    out[n] = '\0';
+    return n;
+}
+
+// 1 when the dependency is present, 0 when it is missing.
+__declspec(dllexport) int cm_dep_ready(const char* name)
+{
+    if (!name) return 0;
+    return bm_runtime::dependency_path(name).empty() ? 0 : 1;
+}
+
+// Which copy served the lookup: 1 = HDLL tree, 0 = module directory, -1 = missing.
+__declspec(dllexport) int cm_dep_source(const char* name)
+{
+    if (!name) return -1;
+    if (bm_runtime::dependency_path(name).empty()) return -1;
+    return bm_runtime::last_dependency_source();
+}
+
 // Internal settings helpers used by calc_api.cpp (not exported as cm_*).
 void calc_store_setting(const char* key, const char* value)
 {
@@ -104,11 +155,13 @@ __declspec(dllexport) int cm_native_init()
         g_nativeInitDone = true;
         if (bm_runtime::settings_init()) pick_stored_language();
 
-        g_lerfDll = bm_runtime::load_beside("lerf.dll");
-        g_tmmfDll = bm_runtime::load_beside("tmmf.dll");
-        // lerf.dll is loaded but not called for validation: every GraalVM DLL owns
-        // its own isolate, so a thread pointer created by config.dll is not valid
-        // inside lerf.dll. The LERF tables are parsed by bm_runtime::parse_lerf_file.
+        g_lerfDll = bm_runtime::load_dependency("lerf.dll");
+        g_tmmfDll = bm_runtime::load_dependency("tmmf.dll");
+        // lerf.dll and tmmf.dll are loaded so the binaries are the ones the rest of
+        // the HDLL tree ships, but neither is called: each GraalVM DLL owns its own
+        // isolate, and the Go build exposes no isolate at all. A thread pointer made
+        // by config.dll is therefore not a valid handle here. LERF tables are parsed
+        // by bm_runtime::parse_lerf_file and TMMF data by the memo module.
     }
     load_language_table();
     return bm_runtime::settings_ready() ? 1 : 0;

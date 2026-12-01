@@ -44,6 +44,7 @@ $rsp = @"
 "$api\calc_api.cpp"
 "$api\calc_native.cpp"
 "$api\native_runtime.cpp"
+"$api\hdll_locator.cpp"
 "$api\calc_log.cpp"
 "$api\calc_engine.cpp"
 "$api\calc_unit.cpp"
@@ -74,7 +75,8 @@ Write-Output ("vcvars: " + $VcVars)
 Write-Output ("BAT_EXIT: " + $LASTEXITCODE)
 
 # Ship the runtime next to the DLL: dependencies plus the LERF language files.
-# The DLL loads them from its own directory only, so they have to sit beside it.
+# At run time the HDLL tree is searched first and this folder is the fallback, so
+# copying them here keeps a standalone clone working without a machine-wide install.
 if (Test-Path -LiteralPath "$out\CalcManager.dll") {
     foreach ($dep in @("log.dll","config.dll","tmmf.dll","lerf.dll")) {
         if (Test-Path -LiteralPath "$root\$dep") { Copy-Item -LiteralPath "$root\$dep" -Destination "$out\$dep" -Force }

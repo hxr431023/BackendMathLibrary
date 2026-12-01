@@ -2,6 +2,7 @@
 // native_runtime.cpp — module directory, dependency DLLs, TMMF settings, LERF.
 
 #include "native_runtime.h"
+#include "hdll_locator.h"
 
 #include <cstring>
 #include <fstream>
@@ -27,6 +28,7 @@ namespace {
 
     std::string g_moduleDir;
     bool        g_cfgInitDone = false;
+    bool        g_cfgReady    = false;
 
     // Resolving the directory goes through this function's own address, so it
     // must stay non-inlined: that address is what identifies the module.
@@ -92,12 +94,29 @@ HMODULE load_beside(const char* name)
     return LoadLibraryA(full.c_str());
 }
 
+HMODULE load_dependency(const char* name)
+{
+    if (!name) return nullptr;
+    return bm_hdll::load_dll(name, module_dir());
+}
+
+std::string dependency_path(const char* name)
+{
+    if (!name) return "";
+    return bm_hdll::find_dll(name, module_dir());
+}
+
+int last_dependency_source()
+{
+    return bm_hdll::last_source();
+}
+
 bool settings_init()
 {
-    if (g_cfgInitDone) return g_cfgThread != nullptr;
+    if (g_cfgInitDone) return g_cfgReady;
     g_cfgInitDone = true;
 
-    if (!g_cfgDll) g_cfgDll = load_beside("config.dll");
+    if (!g_cfgDll) g_cfgDll = load_dependency("config.dll");
     if (!g_cfgDll) return false;
 
     pfn_create_isolate createIso =
@@ -107,28 +126,37 @@ bool settings_init()
     g_cfgSave = (pfn_cfg_save)GetProcAddress(g_cfgDll, "config_save_settings");
     g_cfgGet  = (pfn_cfg_get)GetProcAddress(g_cfgDll, "config_get_setting");
     g_cfgSet  = (pfn_cfg_set)GetProcAddress(g_cfgDll, "config_set_setting");
-    if (!createIso || !g_cfgInit) return false;
+    if (!g_cfgInit) return false;
 
-    void* isolate = nullptr;
-    void* thread  = nullptr;
-    if (createIso(nullptr, &isolate, &thread) != 0) return false;
-    g_cfgThread = thread;
+    // The GraalVM build needs a native-image isolate before any call. The Go build
+    // has no such export and ignores the thread argument, so a missing isolate is
+    // a supported state rather than a failure: the pointer stays null and the
+    // calls below still go through.
+    g_cfgThread = nullptr;
+    if (createIso) {
+        void* isolate = nullptr;
+        void* thread  = nullptr;
+        if (createIso(nullptr, &isolate, &thread) == 0) g_cfgThread = thread;
+    }
 
-    g_cfgInit(g_cfgThread, module_dir());
+    if (g_cfgInit(g_cfgThread, module_dir()) < 0) return false;
     // config_load_settings is what reads the TMMF file back; without it every
-    // lookup reports the key as absent.
+    // lookup reports the key as absent. A missing file is not an error here.
     if (g_cfgLoad) g_cfgLoad(g_cfgThread);
+    g_cfgReady = true;
     return true;
 }
 
 bool settings_ready()
 {
-    return g_cfgThread != nullptr;
+    // Readiness is the successful init, not the isolate pointer: the Go build
+    // works with a null thread by design.
+    return g_cfgReady;
 }
 
 int settings_get(const char* key, char* out, int size)
 {
-    if (!g_cfgThread || !g_cfgGet || !out || size <= 0) return -1;
+    if (!g_cfgReady || !g_cfgGet || !out || size <= 0) return -1;
     // The DLL reports a status code, not a length, so the buffer stays
     // zero-initialised and callers scan it to the terminator.
     out[0] = '\0';
@@ -137,13 +165,13 @@ int settings_get(const char* key, char* out, int size)
 
 int settings_set(const char* key, const char* value)
 {
-    if (!g_cfgThread || !g_cfgSet || !key) return -1;
+    if (!g_cfgReady || !g_cfgSet || !key) return -1;
     return g_cfgSet(g_cfgThread, key, value ? value : "");
 }
 
 int settings_save()
 {
-    if (!g_cfgThread || !g_cfgSave) return -1;
+    if (!g_cfgReady || !g_cfgSave) return -1;
     return g_cfgSave(g_cfgThread);
 }
 

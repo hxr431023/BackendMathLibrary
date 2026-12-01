@@ -1,6 +1,6 @@
 // 本文件为 BackendMathLibrary 自写代码（非 Microsoft/calculator 源码）。
-// calc_log.cpp — log.dll binding: lazy LoadLibrary from the module's own directory
-// plus GraalVM isolate + log/cache calls.
+// calc_log.cpp — log.dll binding: lazy load through the HDLL tree (falling back to
+// the module's own directory) plus the optional GraalVM isolate and log/cache calls.
 // All calls are no-ops if log.dll is not found, so the DLL still works standalone.
 
 #include <windows.h>
@@ -14,6 +14,7 @@ extern "C" const char* calc_module_dir();
 namespace {
     HMODULE g_logDll = nullptr;
     void*   g_thread = nullptr;
+    bool    g_ready  = false;
     std::mutex g_initMutex;
     bool    g_triedInit = false;
     // Logging is off until the host turns it on (settings: "log_enabled").
@@ -50,8 +51,9 @@ namespace {
 
 extern "C" {
 
-// Call once; loads log.dll from the same directory as CalcManager.dll.
-// Nothing outside this directory is searched, mirroring how the library is shipped.
+// Call once; resolves log.dll through the HDLL tree first and falls back to the
+// directory holding CalcManager.dll, so a machine-wide install and a private copy
+// both work.
 void calc_log_init()
 {
     std::lock_guard<std::mutex> lock(g_initMutex);
@@ -60,8 +62,11 @@ void calc_log_init()
 
     const char* dir = calc_module_dir();
     if (!dir) return;
-    std::string full = std::string(dir) + "\\log.dll";
-    g_logDll = LoadLibraryA(full.c_str());
+
+    // Resolve the path the same way the settings module does, so both halves of
+    // the runtime agree on which copy of the dependency set is in use.
+    extern HMODULE calc_load_dependency(const char* name);
+    g_logDll = calc_load_dependency("log.dll");
     if (!g_logDll) return;
 
     g_createIso  = (pfn_create_isolate)  GetProcAddress(g_logDll, "graal_create_isolate");
@@ -72,22 +77,28 @@ void calc_log_init()
     g_cacheLookup= (pfn_cache_lookup)    GetProcAddress(g_logDll, "log_cache_lookup");
     g_cachePut   = (pfn_cache_put)       GetProcAddress(g_logDll, "log_cache_put");
 
-    if (!g_createIso || !g_logInit) return;
+    if (!g_logInit) return;
 
-    void* isolate = nullptr;
-    void* thread = nullptr;
-    if (g_createIso(nullptr, &isolate, &thread) != 0) return;
-    g_thread = thread;
+    // Isolate optional: present in the GraalVM build, absent in the Go build, which
+    // ignores the thread argument. Either way the calls below are valid.
+    g_thread = nullptr;
+    if (g_createIso) {
+        void* isolate = nullptr;
+        void* thread = nullptr;
+        if (g_createIso(nullptr, &isolate, &thread) == 0) g_thread = thread;
+    }
 
-    g_logInit(g_thread, dir);
+    if (g_logInit(g_thread, dir) < 0) { g_thread = nullptr; return; }
+    g_ready = true;
 }
 
 void calc_log_shutdown()
 {
-    if (!g_thread) return;
+    if (!g_ready) return;
     if (g_logShutdown) g_logShutdown(g_thread);
     if (g_detach) g_detach(g_thread);
     g_thread = nullptr;
+    g_ready = false;
 }
 
 // Look up a cached result. Returns UTF-8 result string, or null on miss.
@@ -95,7 +106,7 @@ void calc_log_shutdown()
 // string is read by scanning for the terminator — the return value is not a length.
 const char* calc_cache_lookup(const char* op, const wchar_t* params)
 {
-    if (!g_thread || !g_cacheLookup) return nullptr;
+    if (!g_ready || !g_cacheLookup) return nullptr;
     static thread_local std::string buf;
     std::string p = narrow(params);
     char raw[65536];
@@ -110,7 +121,7 @@ const char* calc_cache_lookup(const char* op, const wchar_t* params)
 
 void calc_cache_put(const char* op, const wchar_t* params, const wchar_t* result)
 {
-    if (!g_thread || !g_cachePut) return;
+    if (!g_ready || !g_cachePut) return;
     std::string p = narrow(params);
     std::string r = narrow(result);
     g_cachePut(g_thread, op, p.c_str(), r.c_str());
@@ -118,7 +129,7 @@ void calc_cache_put(const char* op, const wchar_t* params, const wchar_t* result
 
 void calc_log_write(const char* op, const wchar_t* result)
 {
-    if (!g_enabled || !g_thread || !g_logWrite) return;
+    if (!g_enabled || !g_ready || !g_logWrite) return;
     std::string r = narrow(result);
     g_logWrite(g_thread, "BackendMathLibrary", op, r.c_str());
 }

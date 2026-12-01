@@ -14,23 +14,64 @@
 >   每个自写源文件的第一行都注明「本文件为 BackendMathLibrary 自写代码（非 Microsoft/calculator 源码）」，
 >   便于区分哪些是微软代码、哪些是本项目新增的代码。
 
-## 依赖 DLL 自带，只从 DLL 所在目录加载
+## 依赖 DLL：先找 `HDLL`，再找本目录
 
 运行时依赖的 4 个 DLL **随源码一起提交**，放在仓库根目录：
 
-| 文件 | 用途 |
-| --- | --- |
-| `log.dll` | 日志记录 + 操作结果缓存（GraalVM native-image，C ABI） |
-| `config.dll` | 设置持久化，写入 `resources\cmd\settings.tmmf` |
-| `tmmf.dll` | TMMF 配置文件格式支持 |
-| `lerf.dll` | LERF 语言文件格式支持 |
+| 文件 | 用途 | 版本 |
+| --- | --- | --- |
+| `log.dll` | 日志记录 + 操作结果缓存（C ABI） | v0.7 起为 **Go 重编译版**（约 2.3 MB） |
+| `config.dll` | 设置持久化，写入 `resources\cmd\settings.tmmf` | 同上（约 2.0 MB） |
+| `tmmf.dll` | TMMF 配置文件格式支持 | 同上（约 2.1 MB） |
+| `lerf.dll` | LERF 语言文件格式支持 | 同上（约 2.1 MB） |
+
+v0.7 之前这四个是 GraalVM native-image 产物（各约 11.7 MB）；v0.7 换成 **MD 渲染器项目用 Go 重新编译的同名 DLL**，
+导出名不变（log 10 个 / config 9 个 / tmmf 6 个 / lerf 7 个），体积降到 2 MB 量级，
+依赖只剩 `KERNEL32` + UCRT（不需要 VC++ Redistributable、不需要 GraalVM、不需要 Go 运行时）。
 
 加载规则（重要）：
 
-- `CalcManager.dll` 用 `GetModuleHandleExW` 取得**自身所在目录**，所有依赖 DLL 与语言文件都只从该目录取。
-- 代码里**没有任何绝对路径**，也不回落到 `C:\wpjc\md\native\DLL\` 之类的机器专属位置。
-- 因此：下载者把 `CalcManager.dll` 与这 4 个 DLL、`resources\` 放在**同一个目录**，即可直接使用。
-- 依赖 DLL 缺失时不会导致加载失败，相关能力静默降级为 no-op，数学接口照常工作。
+1. **先看环境变量**：`HDLL` > `HDLL_DIR` > `MD_HDLL`，取第一个指向真实目录的值（支持 `%VAR%` 展开、去引号、去尾斜杠）。
+   在该目录内按 `\`、`app\`、`core\`、`doc\`、`tools\` 的顺序找同名 DLL。
+2. **再回落到模块目录**：HDLL 树里没有，才用 `GetModuleHandleExW` 取 `CalcManager.dll` 自身所在目录找。
+3. 命中的路径一律转成**绝对路径**再 `LoadLibraryA`，避免被进程搜索顺序或同名 DLL 劫持。
+4. 代码里**没有任何绝对路径**；依赖 DLL 缺失时不会导致加载失败，相关能力静默降级为 no-op，数学接口照常工作。
+
+`cm_dep_*` 让宿主可以自查当前到底用了哪一份：
+
+| 接口 | 说明 |
+| --- | --- |
+| `cm_dep_root(out, size)` | 返回解析到的 HDLL 根目录（UTF-8，字节数）；没有则 0 |
+| `cm_dep_root_ready()` | 1 = 环境变量给出可用根目录，0 = 只能走模块目录 |
+| `cm_dep_path(name, out, size)` | 某个依赖 DLL 的实际加载路径；找不到 -1 |
+| `cm_dep_ready(name)` | 1 = 已成功加载，0 = 未加载（功能降级） |
+| `cm_dep_source(name)` | 1 = 取自 HDLL 树，0 = 取自模块目录，-1 = 未找到 |
+
+> **一个实测限制**：这四个 Go 版 DLL 加载后**不能 `FreeLibrary`**——卸载会让进程在退出阶段
+> 以 `0xC0000005` 崩溃（不卸载则正常退出，四个同时加载到同一进程也正常）。
+> 所以库与安装程序都只 `LoadLibrary`、从不卸载。
+
+## HDLL 系统级安装（v0.7）
+
+`tools/hdll_install/hdll_install.cpp` 是一个**自写的单文件命令行程序**（非微软代码），
+把依赖 DLL 铺进 `HDLL` 指向的目录并按分组核对：
+
+| 选项 | 说明 |
+| --- | --- |
+| 无参数 | 装到现成的 `HDLL` 目录；没有则用 `%LOCALAPPDATA%\HDLL` |
+| `--dir <路径>` | 指定安装目录（不存在则递归创建） |
+| `--source <路径>` | 依赖 DLL 的来源目录（默认 exe 所在目录） |
+| `--check` | 只核对不复制：目录、文件、大小、导出符号逐项检查 |
+| `--set-env user\|machine\|none` | 把 `HDLL` 写进用户/系统环境变量（`REG_EXPAND_SZ` + 广播 `WM_SETTINGCHANGE`） |
+| `--with-lib` | 连 `CalcManager.dll` 一起装到 `app\` |
+| `--lang en\|zh` / `--quiet` / `--help` | 输出语言 / 静默 / 帮助 |
+
+清单与落位：`log.dll` → `core\`，`config.dll` → `core\`，`tmmf.dll` → `tools\`，`lerf.dll` → `tools\`，
+`CalcManager.dll` → `app\`（仅 `--with-lib`）。每一项都会**复制后比对源与目标的字节数**，
+再 `LoadLibraryExW` + `GetProcAddress` 验证一个真实导出（同样不卸载）。
+
+退出码：`0` 全部通过 / `1` 用法或 IO 错误 / `2` 核对未通过。输出为英文 + 中文对照表，
+控制台走 `WriteConsoleW`，被重定向时输出 UTF-8。
 
 ## 可复用原生层（v0.5）
 
@@ -41,6 +82,8 @@
 | --- | --- |
 | 模块目录解析（`GetModuleHandleExW` + `GetModuleFileNameW`，只算一次） | `module_dir()` / `module_path(leaf)` |
 | 从模块目录加载依赖 DLL | `load_beside(name)`（缺失返回 `nullptr`，静默降级） |
+| 按 `HDLL` 优先、模块目录兜底加载依赖 DLL（v0.7） | `load_dependency(name)` / `dependency_path(name)` / `last_dependency_source()` |
+| HDLL 寻址（环境变量解析 / 分组搜索 / 绝对路径加载） | `hdll_locator.h`：`bm_hdll::root()` / `find_dll()` / `load_dll()` |
 | TMMF 设置（config.dll：isolate + init + load + get/set/save） | `settings_init()` / `settings_ready()` / `settings_get` / `settings_set` / `settings_save` |
 | LERF 语言文件解析（`<id>text<id>` 与 `key=value`，缺语言回落英文） | `parse_lerf_file()` / `load_lerf_table()` / `lerf_lookup()` |
 | UTF-8 ↔ 宽字符 | `utf8_from_wide()` / `wide_from_utf8()` |
@@ -130,11 +173,16 @@ BackendMathLibrary/
 │   ├── calc_memo.h          # 计算规律及答案表（归一化 / 查表 / 学习 / 落盘），自写代码
 │   ├── calc_memo.cpp        #   同上实现，TMMF 双文件，自写代码
 │   ├── calc_log.cpp         # log.dll 绑定（日志 + 缓存），自写代码
+│   ├── hdll_locator.h       # HDLL 环境变量寻址（root / 分组搜索 / 绝对路径加载），自写代码
+│   ├── hdll_locator.cpp     #   同上实现，自写代码
 │   ├── native_runtime.h     # 可复用原生层（模块目录 / 依赖 DLL / TMMF 设置 / LERF），自写代码
 │   ├── native_runtime.cpp   #   同上实现，与本项目无关，可直接复制到其他项目
 │   └── calc_native.cpp      # 仅保留 cm_* 导出 + 语言状态 + 日志开关，自写代码
+├── tools/
+│   └── hdll_install/
+│       └── hdll_install.cpp # HDLL 安装 / 核对程序（单文件命令行，自写代码）
 ├── tests/                   # 断言测试（test_calc / test_engine / test_unit / test_cmp /
-│                            #   test_concurrency / test_settings / test_native / test_memo）
+│                            #   test_concurrency / test_settings / test_native / test_memo / test_hdll）
 └── build/                   # 构建脚本（MSVC 命令行）
 ```
 
@@ -260,26 +308,35 @@ cm_cmp_free(c);
 复制到 `build/out/`，产物目录可直接运行。
 
 1. `build_lib_calcmgr.ps1`：编译引擎为静态库 `build/out/CalcManager.lib`
-2. `build_dll_calcmgr.ps1`：把 8 个封装源（含 `calc_log.cpp`、`calc_native.cpp`、`calc_memo.cpp`）链接为 `build/out/CalcManager.dll`
-3. `build_tests_calcmgr.ps1`：编译并运行 `tests/` 下的断言测试（按真实退出码判定，崩溃即失败）
+2. `build_dll_calcmgr.ps1`：把封装源（含 `calc_log.cpp`、`calc_native.cpp`、`calc_memo.cpp`、`hdll_locator.cpp`）链接为 `build/out/CalcManager.dll`
+3. `build_installer.ps1`：编译 `tools/hdll_install/hdll_install.cpp` 为 `build/out/hdll_install.exe`（链接 `advapi32` / `user32`）
+4. `build_tests_calcmgr.ps1`：编译并运行 `tests/` 下的断言测试（按真实退出码判定，崩溃即失败）
 
 ## 下载
 
 预编译的 64 位产物随每个 [Release](https://github.com/hxr431023/BackendMathLibrary/releases) 发布，
-作为发布附件提供。v0.6 的附件共 10 个：
+作为发布附件提供。v0.7 的附件共 11 个：
 
 | 附件 | 说明 |
 | --- | --- |
-| `CalcManager.dll` | 主库（纯 C ABI；v0.6 新增计算规律及答案接口） |
+| `CalcManager.dll` | 主库（纯 C ABI；v0.7 新增 `cm_dep_*` 依赖自查接口） |
 | `CalcManager.lib` | 引擎静态库（9 MB，构建 / 二次封装用） |
 | `CalcManager_dll.lib` | DLL 导入库（宿主程序链接 `CalcManager.dll` 用） |
-| `log.dll` | 日志 + 操作缓存（运行时依赖） |
-| `config.dll` | TMMF 设置持久化（运行时依赖） |
-| `tmmf.dll` | TMMF 格式支持（运行时依赖） |
-| `lerf.dll` | LERF 格式支持（运行时依赖） |
+| `log.dll` | 日志 + 操作缓存（运行时依赖，Go 重编译版） |
+| `config.dll` | TMMF 设置持久化（运行时依赖，Go 重编译版） |
+| `tmmf.dll` | TMMF 格式支持（运行时依赖，Go 重编译版） |
+| `lerf.dll` | LERF 格式支持（运行时依赖，Go 重编译版） |
+| `hdll_install.exe` | HDLL 安装 / 核对程序（v0.7 新增） |
 | `en.lerf` | 英文语言文件（放进 `resources\cmd\`） |
 | `zh.lerf` | 中文语言文件（放进 `resources\cmd\`） |
 | `calc_memo.tmmf` | 计算规律及答案基线数据（放进 `resources\cmd\`） |
 
-把这 10 个文件放到**同一个目录**（`en.lerf` / `zh.lerf` / `calc_memo.tmmf` 放进该目录下的
-`resources\cmd\`）即可直接使用，不需要任何路径配置。Release 页面同时附带 GitHub 自动生成的源码 zip/tar.gz。
+两种用法：
+
+- **本地目录法（最简单）**：把 10 个文件放到**同一个目录**（`en.lerf` / `zh.lerf` / `calc_memo.tmmf`
+  放进该目录下的 `resources\cmd\`），不需要任何路径配置。
+- **HDLL 法（多项目共用一份）**：把 `hdll_install.exe` 与 4 个依赖 DLL 放在一起，
+  运行 `hdll_install.exe --set-env user`——依赖会被铺进 `%HDLL%`（默认 `%LOCALAPPDATA%\HDLL`）
+  的分组子目录并逐个核对，之后任何程序调用本库都优先从那里取。
+
+Release 页面同时附带 GitHub 自动生成的源码 zip/tar.gz。

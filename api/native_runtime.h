@@ -24,12 +24,23 @@ const char* module_dir();
 // module_dir() + "\\" + leaf.
 std::string module_path(const char* leaf);
 
-// Load a DLL from the module directory. Returns nullptr when the file is missing.
+// Load a DLL from the module directory only. Returns nullptr when it is missing.
 HMODULE load_beside(const char* name);
+
+// Load a dependency DLL: the HDLL tree comes first (see hdll_locator.h), the
+// module directory is the fallback, so a project that ships its own copy keeps
+// working while a machine-wide install wins when both exist.
+HMODULE load_dependency(const char* name);
+
+// Path a dependency was resolved to, empty when it was not found anywhere.
+// last_dependency_source() is 1 for the HDLL tree, 0 for the module directory.
+std::string dependency_path(const char* name);
+int         last_dependency_source();
 
 // ---- settings, persisted as TMMF by config.dll ----
 //
-// settings_init() creates the isolate, calls config_init and config_load_settings.
+// settings_init() mounts the isolate when the DLL offers one (the GraalVM build
+// does, the Go build does not), then calls config_init and config_load_settings.
 // All calls below become no-ops when config.dll is unavailable, so a missing
 // dependency never fails the host process.
 
