@@ -3,7 +3,7 @@
 // the TMMF baseline data, key normalization, lookup / store / save, and the
 // automatic recording that follows an equals command.
 // Files are taken from CalcManager.dll's own folder — no absolute path anywhere.
-#include <windows.h>
+#include "host_platform.h"
 #include <cstdio>
 #include <cwchar>
 #include <cstring>
@@ -34,7 +34,9 @@ int wmain()
 
     const char* base = cm_memo_path(0);
     check(base && strstr(base, "calc_memo.tmmf") != nullptr, L"baseline file is calc_memo.tmmf");
-    check(base && strstr(base, "resources\\cmd") != nullptr, L"baseline file lives in resources\\cmd");
+    const bool inCmdDir = base && strstr(base, "resources") != nullptr &&
+                          (strstr(base, "resources\\cmd") != nullptr || strstr(base, "resources/cmd") != nullptr);
+    check(inCmdDir, L"baseline file lives in the resources cmd directory");
     check(base && strstr(base, "wpjc") == nullptr, L"baseline path is not hard-coded");
 
     // --- well-known answers come straight from the table ---
@@ -89,8 +91,10 @@ int wmain()
         check(all.find("2+3=5") != std::string::npos, L"runtime file contains 2+3=5");
     }
 
-    // baseline must not be rewritten by a save
-    f = fopen(base, "rb");
+    // baseline must not be rewritten by a save.
+    // 重新取一次：cm_memo_path 返回的是线程内的复用缓冲，上面查运行时路径时已经把它覆盖了。
+    const char* baselineAgain = cm_memo_path(0);
+    f = fopen(baselineAgain, "rb");
     check(f != nullptr, L"baseline file is still readable");
     if (f) fclose(f);
 

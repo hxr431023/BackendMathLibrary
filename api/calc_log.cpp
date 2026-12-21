@@ -3,7 +3,8 @@
 // the module's own directory) plus the optional GraalVM isolate and log/cache calls.
 // All calls are no-ops if log.dll is not found, so the DLL still works standalone.
 
-#include <windows.h>
+#include "host_platform.h"
+#include "host_builtin.h"
 #include <string>
 #include <cstring>
 #include <mutex>
@@ -66,8 +67,13 @@ void calc_log_init()
     // Resolve the path the same way the settings module does, so both halves of
     // the runtime agree on which copy of the dependency set is in use.
     extern HMODULE calc_load_dependency(const char* name);
-    g_logDll = calc_load_dependency("log.dll");
-    if (!g_logDll) return;
+    g_logDll = calc_load_dependency(BM_DEP_NAME("log"));
+    if (!g_logDll) {
+        // 没有外部日志库时用内置实现：日志写进 resources/cmd/log.txt，
+        // 缓存留在进程内。行为对外一致，宿主不需要知道用的是哪一套。
+        g_ready = bm_builtin::log_open(dir);
+        return;
+    }
 
     g_createIso  = (pfn_create_isolate)  GetProcAddress(g_logDll, "graal_create_isolate");
     g_detach     = (pfn_detach)          GetProcAddress(g_logDll, "graal_detach_all_threads_and_tear_down_isolate");
@@ -106,11 +112,18 @@ void calc_log_shutdown()
 // string is read by scanning for the terminator — the return value is not a length.
 const char* calc_cache_lookup(const char* op, const wchar_t* params)
 {
-    if (!g_ready || !g_cacheLookup) return nullptr;
+    if (!g_ready) return nullptr;
     static thread_local std::string buf;
     std::string p = narrow(params);
     char raw[65536];
     memset(raw, 0, sizeof(raw));
+
+    if (!g_cacheLookup) {
+        if (bm_builtin::cache_lookup(op, p.c_str(), raw, sizeof(raw) - 1) < 0) return nullptr;
+        raw[sizeof(raw) - 1] = '\0';
+        buf.assign(raw);
+        return buf.empty() ? nullptr : buf.c_str();
+    }
     int rc = g_cacheLookup(g_thread, op, p.c_str(), raw, sizeof(raw) - 1);
     if (rc < 0) return nullptr;
     raw[sizeof(raw) - 1] = '\0';
@@ -121,16 +134,18 @@ const char* calc_cache_lookup(const char* op, const wchar_t* params)
 
 void calc_cache_put(const char* op, const wchar_t* params, const wchar_t* result)
 {
-    if (!g_ready || !g_cachePut) return;
+    if (!g_ready) return;
     std::string p = narrow(params);
     std::string r = narrow(result);
+    if (!g_cachePut) { bm_builtin::cache_put(op, p.c_str(), r.c_str()); return; }
     g_cachePut(g_thread, op, p.c_str(), r.c_str());
 }
 
 void calc_log_write(const char* op, const wchar_t* result)
 {
-    if (!g_enabled || !g_ready || !g_logWrite) return;
+    if (!g_enabled || !g_ready) return;
     std::string r = narrow(result);
+    if (!g_logWrite) { bm_builtin::log_write("BackendMathLibrary", op, r.c_str()); return; }
     g_logWrite(g_thread, "BackendMathLibrary", op, r.c_str());
 }
 

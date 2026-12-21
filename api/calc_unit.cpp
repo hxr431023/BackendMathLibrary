@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include "host_platform.h"
+
 #include <unordered_map>
 #include <cmath>
 #include <cstdlib>
@@ -165,7 +167,7 @@ struct CMUnit
 
 extern "C"
 {
-    __declspec(dllexport) void* cm_unit_new(void)
+    CM_API_EXPORT void* cm_unit_new(void)
     {
         try
         {
@@ -180,18 +182,18 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) void cm_unit_free(void* h)
+    CM_API_EXPORT void cm_unit_free(void* h)
     {
         delete static_cast<CMUnit*>(h);
     }
 
     // --- categories ---
-    __declspec(dllexport) int cm_unit_category_count(void* h)
+    CM_API_EXPORT int cm_unit_category_count(void* h)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         return (m && m->conv) ? static_cast<int>(m->conv->GetCategories().size()) : 0;
     }
-    __declspec(dllexport) const wchar_t* cm_unit_category_name(void* h, int idx)
+    CM_API_EXPORT const wchar_t* cm_unit_category_name(void* h, int idx)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !m->conv) return L"";
@@ -207,7 +209,7 @@ extern "C"
         catch (...) {}
         return L"";
     }
-    __declspec(dllexport) void cm_unit_set_category(void* h, int idx)
+    CM_API_EXPORT void cm_unit_set_category(void* h, int idx)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !m->conv) return;
@@ -219,21 +221,21 @@ extern "C"
         }
         catch (...) {}
     }
-    __declspec(dllexport) int cm_unit_current_category_id(void* h)
+    CM_API_EXPORT int cm_unit_current_category_id(void* h)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         return (m && m->conv) ? m->conv->GetCurrentCategory().id : -1;
     }
 
     // --- units within current category ---
-    __declspec(dllexport) int cm_unit_unit_count(void* h)
+    CM_API_EXPORT int cm_unit_unit_count(void* h)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !m->conv) return 0;
         try { return static_cast<int>(m->loader->GetOrderedUnits(m->conv->GetCurrentCategory()).size()); }
         catch (...) { return 0; }
     }
-    __declspec(dllexport) const wchar_t* cm_unit_unit_name(void* h, int idx)
+    CM_API_EXPORT const wchar_t* cm_unit_unit_name(void* h, int idx)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !m->conv) return L"";
@@ -249,7 +251,7 @@ extern "C"
         catch (...) {}
         return L"";
     }
-    __declspec(dllexport) const wchar_t* cm_unit_unit_abbrev(void* h, int idx)
+    CM_API_EXPORT const wchar_t* cm_unit_unit_abbrev(void* h, int idx)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !m->conv) return L"";
@@ -269,7 +271,7 @@ extern "C"
     // One-step conversion: value (in from unit) -> value in to unit, without touching
     // the interactive from/to state. Linear model: value_base = a*value + b.
     // from -> to: ratio = a_from/a_to, offset = (b_from-b_to)/a_to, out = v*ratio + offset.
-    __declspec(dllexport) const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value)
+    CM_API_EXPORT const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value)
     {
         CMUnit* m = static_cast<CMUnit*>(h);
         if (!m || !value) return L"";

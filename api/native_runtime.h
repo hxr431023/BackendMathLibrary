@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <windows.h>
+#include "host_platform.h"
 #include <map>
 #include <string>
 

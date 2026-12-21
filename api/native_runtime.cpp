@@ -3,6 +3,7 @@
 
 #include "native_runtime.h"
 #include "hdll_locator.h"
+#include "host_builtin.h"
 
 #include <cstring>
 #include <fstream>
@@ -82,7 +83,7 @@ const char* module_dir()
 std::string module_path(const char* leaf)
 {
     std::string full = module_dir();
-    full += "\\";
+    full += BM_SEP;
     full += leaf ? leaf : "";
     return full;
 }
@@ -116,8 +117,12 @@ bool settings_init()
     if (g_cfgInitDone) return g_cfgReady;
     g_cfgInitDone = true;
 
-    if (!g_cfgDll) g_cfgDll = load_dependency("config.dll");
-    if (!g_cfgDll) return false;
+    if (!g_cfgDll) g_cfgDll = load_dependency(BM_DEP_NAME("config"));
+    if (!g_cfgDll) {
+        // 没有外部设置库时用内置的 TMMF 实现，设置照样能存、能读。
+        g_cfgReady = bm_builtin::settings_open(module_dir());
+        return g_cfgReady;
+    }
 
     pfn_create_isolate createIso =
         (pfn_create_isolate)GetProcAddress(g_cfgDll, "graal_create_isolate");
@@ -156,7 +161,8 @@ bool settings_ready()
 
 int settings_get(const char* key, char* out, int size)
 {
-    if (!g_cfgReady || !g_cfgGet || !out || size <= 0) return -1;
+    if (!g_cfgGet) return bm_builtin::settings_get(key, out, size);
+    if (!g_cfgReady || !out || size <= 0) return -1;
     // The DLL reports a status code, not a length, so the buffer stays
     // zero-initialised and callers scan it to the terminator.
     out[0] = '\0';
@@ -165,13 +171,15 @@ int settings_get(const char* key, char* out, int size)
 
 int settings_set(const char* key, const char* value)
 {
-    if (!g_cfgReady || !g_cfgSet || !key) return -1;
+    if (!g_cfgSet) return bm_builtin::settings_set(key, value);
+    if (!g_cfgReady || !key) return -1;
     return g_cfgSet(g_cfgThread, key, value ? value : "");
 }
 
 int settings_save()
 {
-    if (!g_cfgReady || !g_cfgSave) return -1;
+    if (!g_cfgSave) return bm_builtin::settings_save();
+    if (!g_cfgReady) return -1;
     return g_cfgSave(g_cfgThread);
 }
 
@@ -209,10 +217,10 @@ bool load_lerf_table(const char* lang, std::map<std::string, std::string>& out)
 {
     out.clear();
     std::string l = (lang && std::strcmp(lang, "zh") == 0) ? "zh" : "en";
-    std::string path = module_path(("resources\\cmd\\" + l + ".lerf").c_str());
+    std::string path = module_path(("resources" BM_SEP "cmd" BM_SEP + l + ".lerf").c_str());
     if (parse_lerf_file(path, out)) return true;
     if (l != "en") {
-        std::string en = module_path("resources\\cmd\\en.lerf");
+        std::string en = module_path("resources" BM_SEP "cmd" BM_SEP "en.lerf");
         parse_lerf_file(en, out);
     }
     return false;

@@ -6,6 +6,8 @@
 //   * Unit compare    : inputs = { "1 kg", "500 g", ... } -> unify all quantities to the
 //                         first input's unit (via the unit converter), strip units, compare.
 // Each output item is a "key=value" string, usable both as an array and as a dictionary.
+#include "host_platform.h"
+
 #include <cstdio>
 #include <cwchar>
 #include <string>
@@ -16,14 +18,14 @@
 // Internal declarations of the unit-converter exports (same DLL, direct calls).
 extern "C"
 {
-    __declspec(dllexport) void* cm_unit_new(void);
-    __declspec(dllexport) void cm_unit_free(void* h);
-    __declspec(dllexport) int cm_unit_category_count(void* h);
-    __declspec(dllexport) const wchar_t* cm_unit_category_name(void* h, int idx);
-    __declspec(dllexport) void cm_unit_set_category(void* h, int idx);
-    __declspec(dllexport) int cm_unit_unit_count(void* h);
-    __declspec(dllexport) const wchar_t* cm_unit_unit_abbrev(void* h, int idx);
-    __declspec(dllexport) const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value);
+    CM_API_EXPORT void* cm_unit_new(void);
+    CM_API_EXPORT void cm_unit_free(void* h);
+    CM_API_EXPORT int cm_unit_category_count(void* h);
+    CM_API_EXPORT const wchar_t* cm_unit_category_name(void* h, int idx);
+    CM_API_EXPORT void cm_unit_set_category(void* h, int idx);
+    CM_API_EXPORT int cm_unit_unit_count(void* h);
+    CM_API_EXPORT const wchar_t* cm_unit_unit_abbrev(void* h, int idx);
+    CM_API_EXPORT const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value);
 }
 
 using namespace std;
@@ -120,18 +122,18 @@ namespace
 
 extern "C"
 {
-    __declspec(dllexport) void* cm_cmp_new(void)
+    CM_API_EXPORT void* cm_cmp_new(void)
     {
         try { return new CMCompare; } catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) void cm_cmp_free(void* h)
+    CM_API_EXPORT void cm_cmp_free(void* h)
     {
         delete static_cast<CMCompare*>(h);
     }
 
     // Plain-number compare. inputs = { a, b, ... }.
-    __declspec(dllexport) int cm_cmp_compare(void* h, const wchar_t** inputs, int n)
+    CM_API_EXPORT int cm_cmp_compare(void* h, const wchar_t** inputs, int n)
     {
         CMCompare* c = static_cast<CMCompare*>(h);
         if (!c || !inputs || n < 2) return 0;
@@ -156,7 +158,7 @@ extern "C"
     }
 
     // Unit compare. inputs = { "1 kg", "500 g", ... }. All unified to the first input's unit.
-    __declspec(dllexport) int cm_cmp_compare_units(void* h, const wchar_t** inputs, int n)
+    CM_API_EXPORT int cm_cmp_compare_units(void* h, const wchar_t** inputs, int n)
     {
         CMCompare* c = static_cast<CMCompare*>(h);
         if (!c || !inputs || n < 2) return 0;
@@ -216,7 +218,7 @@ extern "C"
         }
     }
 
-    __declspec(dllexport) const wchar_t* cm_cmp_item(void* h, int idx)
+    CM_API_EXPORT const wchar_t* cm_cmp_item(void* h, int idx)
     {
         CMCompare* c = static_cast<CMCompare*>(h);
         if (!c || idx < 0 || idx >= (int)c->items.size()) return L"";

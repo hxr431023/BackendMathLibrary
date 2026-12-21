@@ -29,13 +29,19 @@ int main()
     check(dir != nullptr && strstr(dir, "wpjc") == nullptr, "module dir is not a hard-coded library path");
     check(GetFileAttributesA(dir) != INVALID_FILE_ATTRIBUTES, "module dir exists on disk");
 
+#if defined(_WIN32)
     char dllPath[MAX_PATH];
-    snprintf(dllPath, sizeof(dllPath), "%s\\log.dll", dir ? dir : "");
-    check(GetFileAttributesA(dllPath) != INVALID_FILE_ATTRIBUTES, "log.dll sits beside CalcManager.dll");
+    snprintf(dllPath, sizeof(dllPath), "%s" BM_SEP BM_DEP_NAME("log"), dir ? dir : "");
+    check(GetFileAttributesA(dllPath) != INVALID_FILE_ATTRIBUTES, "the log dependency sits beside the library");
+#else
+    // Linux 上没有外部日志库，内置实现顶上；这里断言的是“日志能力可用”，
+    // 不是“某个文件存在”。
+    check(cm_dep_ready(BM_DEP_NAME("log")) == 1, "logging is available through the built-in backend");
+#endif
 
     // 2. config.dll must be reachable through the bundled copy.
     int native = cm_native_init();
-    check(native == 1, "cm_native_init reports config.dll is usable");
+    check(native == 1, "cm_native_init reports the settings backend is usable");
 
     // 3. Settings round-trip through TMMF.
     check(cm_settings_set("radix", "10") == 0, "cm_settings_set accepts a value");

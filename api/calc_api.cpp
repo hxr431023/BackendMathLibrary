@@ -4,7 +4,7 @@
 #include <string>
 #include <cwchar>
 #include <cstdio>
-#include <windows.h>
+#include "host_platform.h"
 #include <specstrings.h>
 #include "Ratpack/ratpak.h"
 #include "Ratpack/CalcErr.h"
@@ -99,7 +99,7 @@ static wchar_t* rat_to_str(PRAT rat)
 
 extern "C"
 {
-    __declspec(dllexport) void cm_init(uint32_t radix, int32_t precision)
+    CM_API_EXPORT void cm_init(uint32_t radix, int32_t precision)
     {
         g_radix = radix;
         g_precision = precision;
@@ -111,7 +111,7 @@ extern "C"
 
     // Settings entry point used by hosts that drive radix / precision / notation
     // at runtime. It applies to the calling thread and persists the default in TMMF.
-    __declspec(dllexport) void cm_set_output_format(uint32_t radix, int32_t precision, int scientific)
+    CM_API_EXPORT void cm_set_output_format(uint32_t radix, int32_t precision, int scientific)
     {
         g_radix = radix;
         g_precision = precision;
@@ -126,7 +126,7 @@ extern "C"
         calc_store_settings_save();
     }
 
-    __declspec(dllexport) wchar_t* cm_add(const wchar_t* a, const wchar_t* b)
+    CM_API_EXPORT wchar_t* cm_add(const wchar_t* a, const wchar_t* b)
     {
         // Cache key: "a|b"
         wstring key = wstring(a ? a : L"") + L"|" + (b ? b : L"");
@@ -150,7 +150,7 @@ extern "C"
         return result;
     }
 
-    __declspec(dllexport) wchar_t* cm_sub(const wchar_t* a, const wchar_t* b)
+    CM_API_EXPORT wchar_t* cm_sub(const wchar_t* a, const wchar_t* b)
     {
         PRAT ra = parse_rat(a);
         PRAT rb = parse_rat(b);
@@ -165,7 +165,7 @@ extern "C"
         return rat_to_str(ra);
     }
 
-    __declspec(dllexport) wchar_t* cm_mul(const wchar_t* a, const wchar_t* b)
+    CM_API_EXPORT wchar_t* cm_mul(const wchar_t* a, const wchar_t* b)
     {
         PRAT ra = parse_rat(a);
         PRAT rb = parse_rat(b);
@@ -180,7 +180,7 @@ extern "C"
         return rat_to_str(ra);
     }
 
-    __declspec(dllexport) wchar_t* cm_div(const wchar_t* a, const wchar_t* b)
+    CM_API_EXPORT wchar_t* cm_div(const wchar_t* a, const wchar_t* b)
     {
         PRAT ra = parse_rat(a);
         PRAT rb = parse_rat(b);
@@ -195,7 +195,7 @@ extern "C"
         return rat_to_str(ra);
     }
 
-    __declspec(dllexport) wchar_t* cm_pow(const wchar_t* a, const wchar_t* b)
+    CM_API_EXPORT wchar_t* cm_pow(const wchar_t* a, const wchar_t* b)
     {
         PRAT ra = parse_rat(a);
         PRAT rb = parse_rat(b);
@@ -210,7 +210,7 @@ extern "C"
         return rat_to_str(ra);
     }
 
-    __declspec(dllexport) wchar_t* cm_sqrt(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_sqrt(const wchar_t* a)
     {
         PRAT ra = parse_rat(a);
         if (!ra)
@@ -219,7 +219,7 @@ extern "C"
         return rat_to_str(ra);
     }
 
-    __declspec(dllexport) wchar_t* cm_sin(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_sin(const wchar_t* a)
     {
         try
         {
@@ -231,7 +231,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_cos(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_cos(const wchar_t* a)
     {
         try
         {
@@ -243,7 +243,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_tan(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_tan(const wchar_t* a)
     {
         try
         {
@@ -255,7 +255,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_asin(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_asin(const wchar_t* a)
     {
         try
         {
@@ -267,7 +267,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_acos(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_acos(const wchar_t* a)
     {
         try
         {
@@ -279,7 +279,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_atan(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_atan(const wchar_t* a)
     {
         try
         {
@@ -292,7 +292,7 @@ extern "C"
     }
 
 #define CM_DEG_TRIG(NAME, FUNC)                                                     \
-    __declspec(dllexport) wchar_t* NAME(const wchar_t* a)                          \
+    CM_API_EXPORT wchar_t* NAME(const wchar_t* a)                          \
     {                                                                               \
         try                                                                         \
         {                                                                           \
@@ -311,7 +311,7 @@ extern "C"
     CM_DEG_TRIG(cm_acos_deg, acosanglerat)
     CM_DEG_TRIG(cm_atan_deg, atananglerat)
 
-    __declspec(dllexport) wchar_t* cm_ln(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_ln(const wchar_t* a)
     {
         try
         {
@@ -323,7 +323,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_log10(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_log10(const wchar_t* a)
     {
         try
         {
@@ -335,7 +335,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_exp(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_exp(const wchar_t* a)
     {
         try
         {
@@ -347,7 +347,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_fact(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_fact(const wchar_t* a)
     {
         try
         {
@@ -359,7 +359,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_abs(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_abs(const wchar_t* a)
     {
         try
         {
@@ -372,7 +372,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) wchar_t* cm_int(const wchar_t* a)
+    CM_API_EXPORT wchar_t* cm_int(const wchar_t* a)
     {
         try
         {
@@ -384,7 +384,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) void cm_free(wchar_t* p)
+    CM_API_EXPORT void cm_free(wchar_t* p)
     {
         delete[] p;
     }

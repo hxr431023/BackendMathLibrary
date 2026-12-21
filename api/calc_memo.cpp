@@ -125,12 +125,12 @@ namespace bm_memo {
 
 std::string baseline_path()
 {
-    return bm_runtime::module_path("resources\\cmd\\calc_memo.tmmf");
+    return bm_runtime::module_path("resources" BM_SEP "cmd" BM_SEP "calc_memo.tmmf");
 }
 
 std::string runtime_path()
 {
-    return bm_runtime::module_path("resources\\cmd\\calc_memo.user.tmmf");
+    return bm_runtime::module_path("resources" BM_SEP "cmd" BM_SEP "calc_memo.user.tmmf");
 }
 
 int init()
@@ -370,28 +370,28 @@ extern "C" {
 
 // Internal hook used by calc_engine.cpp after an equals command. Not part of the
 // public header: hosts drive the table through cm_memo_store themselves.
-__declspec(dllexport) void calc_memo_after_equals(const wchar_t* expression, const wchar_t* result)
+CM_API_EXPORT void calc_memo_after_equals(const wchar_t* expression, const wchar_t* result)
 {
     bm_memo::record_after_equals(expression, result);
 }
 
-__declspec(dllexport) int cm_memo_init()
+CM_API_EXPORT int cm_memo_init()
 {
     return bm_memo::init();
 }
-__declspec(dllexport) int cm_memo_reload()
+CM_API_EXPORT int cm_memo_reload()
 {
     bm_memo::reload();
     return static_cast<int>(bm_memo::count());
 }
 
-__declspec(dllexport) int cm_memo_count()
+CM_API_EXPORT int cm_memo_count()
 {
     return static_cast<int>(bm_memo::count());
 }
 
 // Returns the reused answer as UTF-8, or nullptr when the expression is unknown.
-__declspec(dllexport) const char* cm_memo_answer(const char* expr)
+CM_API_EXPORT const char* cm_memo_answer(const char* expr)
 {
     static thread_local std::string buf;
     if (!expr) return nullptr;
@@ -402,7 +402,7 @@ __declspec(dllexport) const char* cm_memo_answer(const char* expr)
 }
 
 // 1 = hit (answer copied into out), 0 = miss.
-__declspec(dllexport) int cm_memo_lookup(const char* expr, char* out, int size)
+CM_API_EXPORT int cm_memo_lookup(const char* expr, char* out, int size)
 {
     if (!expr || !out || size <= 0) return 0;
     out[0] = '\0';
@@ -412,24 +412,24 @@ __declspec(dllexport) int cm_memo_lookup(const char* expr, char* out, int size)
     return 1;
 }
 
-__declspec(dllexport) int cm_memo_store(const char* expr, const char* answer)
+CM_API_EXPORT int cm_memo_store(const char* expr, const char* answer)
 {
     if (!expr || !answer) return -1;
     return bm_memo::store(expr, answer);
 }
 
-__declspec(dllexport) int cm_memo_forget(const char* expr)
+CM_API_EXPORT int cm_memo_forget(const char* expr)
 {
     if (!expr) return -1;
     return bm_memo::forget(expr);
 }
 
-__declspec(dllexport) int cm_memo_save()
+CM_API_EXPORT int cm_memo_save()
 {
     return bm_memo::save();
 }
 
-__declspec(dllexport) int cm_memo_normalize(const char* expr, char* out, int size)
+CM_API_EXPORT int cm_memo_normalize(const char* expr, char* out, int size)
 {
     if (!expr || !out || size <= 0) return -1;
     copy_out(bm_memo::normalize(expr), out, size);
@@ -437,14 +437,14 @@ __declspec(dllexport) int cm_memo_normalize(const char* expr, char* out, int siz
 }
 
 // which: 0 = baseline file, 1 = runtime file.
-__declspec(dllexport) const char* cm_memo_path(int which)
+CM_API_EXPORT const char* cm_memo_path(int which)
 {
     static thread_local std::string buf;
     buf = (which == 1) ? bm_memo::runtime_path() : bm_memo::baseline_path();
     return buf.c_str();
 }
 
-__declspec(dllexport) int cm_memo_item(int idx, char* exprOut, int exprSize,
+CM_API_EXPORT int cm_memo_item(int idx, char* exprOut, int exprSize,
                                        char* answerOut, int answerSize,
                                        int* hits, int* runtime)
 {
@@ -458,24 +458,24 @@ __declspec(dllexport) int cm_memo_item(int idx, char* exprOut, int exprSize,
     return 1;
 }
 
-__declspec(dllexport) void cm_memo_clear_runtime()
+CM_API_EXPORT void cm_memo_clear_runtime()
 {
     bm_memo::clear_runtime();
 }
 
-__declspec(dllexport) void cm_memo_set_auto_store(int on)
+CM_API_EXPORT void cm_memo_set_auto_store(int on)
 {
     bm_memo::set_auto_store(on != 0);
 }
 
-__declspec(dllexport) int cm_memo_get_auto_store()
+CM_API_EXPORT int cm_memo_get_auto_store()
 {
     return bm_memo::auto_store() ? 1 : 0;
 }
 
 // Hit counter for one entry, so a host can show how much work the table saved.
 // find() already holds the table lock, so this does not take it again.
-__declspec(dllexport) int cm_memo_hits(const char* expr)
+CM_API_EXPORT int cm_memo_hits(const char* expr)
 {
     if (!expr) return -1;
     const bm_memo::Entry* e = bm_memo::find(bm_memo::normalize(expr));

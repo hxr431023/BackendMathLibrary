@@ -4,6 +4,8 @@
 
 动态库（DLL）与静态库（lib）均以标准 C ABI（`extern "C"`）导出，任何支持加载动态库的语言（C/C++、Python ctypes/cffi、Rust、Go、C# 等）都能直接调用。
 
+自 **v0.8** 起同一套源码也产出 **Linux 版 `libCalcManager.so`**（x86_64，GCC/g++ 编译）与 **Linux 版 `hdll_install`**，导出符号与 Windows 版完全一致的 108 个 `cm_*`，见下方 [Linux 版（v0.8）](#linux-版v08)。
+
 > **来源与许可**：本仓库为**双重许可**——
 > - 引擎源码 `src/CalcManager/` 源自微软开源仓库
 >   [Microsoft/calculator](https://github.com/Microsoft/calculator)（`CalcManager` 模块），
@@ -177,18 +179,25 @@ BackendMathLibrary/
 │   ├── hdll_locator.cpp     #   同上实现，自写代码
 │   ├── native_runtime.h     # 可复用原生层（模块目录 / 依赖 DLL / TMMF 设置 / LERF），自写代码
 │   ├── native_runtime.cpp   #   同上实现，与本项目无关，可直接复制到其他项目
+│   ├── host_platform.h      # 平台入口：Windows / POSIX 分支、CM_API 导出宏、路径分隔符（v0.8）
+│   ├── host_posix.h         # Win32 子集在 POSIX 上的实现（dlopen / 模块路径 / 宽字符转换…），v0.8
+│   ├── host_builtin.h       # 内置兜底后端：TMMF 设置 + 日志 + 缓存（v0.8）
+│   ├── host_builtin.cpp     #   同上实现，自写代码
 │   └── calc_native.cpp      # 仅保留 cm_* 导出 + 语言状态 + 日志开关，自写代码
 ├── tools/
-│   └── hdll_install/
-│       └── hdll_install.cpp # HDLL 安装 / 核对程序（单文件命令行，自写代码）
+│   ├── hdll_install/
+│   │   ├── hdll_install.cpp       # HDLL 安装 / 核对程序（Windows，单文件命令行，自写代码）
+│   │   └── hdll_install_posix.cpp # HDLL 安装 / 核对程序（Linux，自写代码）
 ├── tests/                   # 断言测试（test_calc / test_engine / test_unit / test_cmp /
 │                            #   test_concurrency / test_settings / test_native / test_memo / test_hdll）
-└── build/                   # 构建脚本（MSVC 命令行）
+└── build/                   # 构建脚本
+    ├── *.ps1                # Windows：MSVC 命令行工具链
+    └── linux/               # Linux：GCC，含 compat 兼容头、wmain_shim、build_linux.sh、build_tests_linux.sh
 ```
 
-本仓库**不保存编译产物**。DLL / lib / exp 与源码压缩包统一放在
+本仓库**不保存编译产物**。DLL / lib / exp / `.so` 与源码压缩包统一放在
 [Releases](https://github.com/hxr431023/BackendMathLibrary/releases) 页面，作为发布附件提供；
-构建目录 `build/out/` 是本地生成的中间结果，已在 `.gitignore` 中排除。
+构建目录 `build/out/`、`build/linux/out/` 是本地生成的中间结果，已在 `.gitignore` 中排除。
 
 ## 接口概览
 
@@ -312,10 +321,97 @@ cm_cmp_free(c);
 3. `build_installer.ps1`：编译 `tools/hdll_install/hdll_install.cpp` 为 `build/out/hdll_install.exe`（链接 `advapi32` / `user32`）
 4. `build_tests_calcmgr.ps1`：编译并运行 `tests/` 下的断言测试（按真实退出码判定，崩溃即失败）
 
+## Linux 版（v0.8）
+
+同一套源码在 **x86_64 Linux（GCC 11 / Ubuntu 22.04 实测）** 下编译为 `libCalcManager.so`，
+导出符号与 Windows 版**完全相同**（108 个纯 C `cm_*`，`extern "C"`）。只依赖 `libstdc++ / libm / libgcc_s / libc`，
+不需要 Mono、不需要 VC++ 运行库、不需要装任何 Go 产物。
+
+| 产物 | 说明 |
+| --- | --- |
+| `libCalcManager.so` | 主库（自包含，约 900 KB；`-fvisibility=hidden`，只导出 `cm_*` 与两个内部桥接符号） |
+| `hdll_install` | HDLL 安装 / 核对程序（Linux 版，约 50 KB，自写代码） |
+| `resources/cmd/en.lerf`、`zh.lerf`、`calc_memo.tmmf` | 语言文件与基线数据，放进安装目录的 `resources/cmd/` |
+
+### 怎么编译
+
+```bash
+./build/linux/build_linux.sh      # 引擎 + api → libCalcManager.so → 复制 resources/cmd → 编 hdll_install
+./build/linux/build_tests_linux.sh  # 编 9 个断言测试并按真实退出码判定
+```
+
+产物统一落在 `build/linux/out/`（已加入 `.gitignore`）。脚本**每次全量重编**——
+按时间戳增量会在只改头文件（例如 `CM_VERSION`）时编出旧版本号，这里刻意放弃增量。
+
+### 怎么用
+
+```bash
+gcc demo.c -o demo -L/path/to/app -lCalcManager -Wl,-rpath,/path/to/app
+```
+
+```python
+import ctypes
+lib = ctypes.CDLL("/opt/HDLL/app/libCalcManager.so")
+lib.cm_native_init()                                  # 1 = 运行时层可用
+lib.cm_add.restype = ctypes.c_void_p
+lib.cm_add.argtypes = [ctypes.c_wchar_p] * 2
+lib.cm_free.argtypes = [ctypes.c_void_p]
+p = lib.cm_add("2", "40")
+print(ctypes.wstring_at(p))                           # 42
+lib.cm_free(p)
+```
+
+### 可移植化改造（Windows 与 Linux 共用一套源码）
+
+| 位置 | 作用 |
+| --- | --- |
+| `api/host_platform.h` | 平台入口：Windows 走 `<windows.h>`，POSIX 走 `host_posix.h`；提供 `CM_API` / `CM_API_EXPORT`、路径分隔符 `BM_SEP`、依赖名 `BM_DEP_NAME("log")` → `log.dll` / `liblog.so` |
+| `api/host_posix.h` | Win32 子集在 POSIX 上的实现：`LoadLibraryA`→`dlopen`、`GetModuleHandleExW`/`GetModuleFileNameW`→`dladdr`、`WideCharToMultiByte`/`MultiByteToWideChar`、`CreateDirectoryW`、`GetFileAttributesA`、`Get/SetEnvironmentVariableA`、`InterlockedIncrement`、`localtime_s`、`wcscpy_s`、`swprintf_s` 等 |
+| `api/host_builtin.h/.cpp` | **内置兜底后端**：TMMF 设置（写 `resources/cmd/settings.tmmf`）+ 日志（写 `resources/cmd/log.txt`）+ 进程内缓存，均带互斥锁 |
+| `build/linux/compat/*.h` | 四个 MSVC 专有头的非微软兼容实现：`ppltasks.h`（`task_from_result` / `.then` 的「已完成任务」语义）、`intsafe.h`、`winerror.h`、`specstrings.h` |
+| `build/linux/wmain_shim.cpp` | `int wmain()` 的 `main()` 转发 |
+
+### 依赖策略：为什么 Linux 只发一个 `.so`
+
+那 4 个依赖 DLL（`log` / `config` / `tmmf` / `lerf`）是 Windows PE 文件，Go 源码放在别的机器上，
+Linux 侧拿不到。所以 Linux 版走 **「外部 `.so` 优先、内置实现兜底」**：
+
+- `settings_init()` 找不到 `libconfig.so` 时启用内置 TMMF 设置后端（格式与 `config.dll` 完全一致，可互相搬）；
+- 日志找不到 `liblog.so` 时启用内置日志（`resources/cmd/log.txt`）+ 进程内缓存；
+- `cm_dep_source("log"|"config")` 因此会返回 **`2` = 内置实现**（Windows 上可能出现的值是 `1` / `0` / `-1`）；
+- `libtmmf.so` / `liblerf.so` 缺失仍按原逻辑降级为 no-op，`cm_dep_ready()` 返回 0，数学接口不受影响。
+
+### ABI 提醒（跨平台移植必看）
+
+- **`wchar_t` 宽度不同**：Linux 为 **4 字节（UTF-32）**，Windows 为 **2 字节（UTF-16）**。
+  所有 `const wchar_t*` 参数/返回值都是按平台原生宽度解释的，同一份宽字符串二进制**不能在两端混用**。
+  跨平台传输统一用窄字符接口（UTF-8）：`cm_msg()`、`cm_dep_*()`、`cm_settings_get/set()`。
+- Linux 上普通 C++ `.so` **可以** `dlclose`，与 Windows 那几个 Go DLL「永不 `FreeLibrary`」的限制无关；
+  但装载了本库之后又 `dlclose` 再重载，仅建议在单线程阶段进行。
+
+### HDLL 在 Linux 上的语义
+
+变量顺序不变：`HDLL` > `HDLL_DIR` > `MD_HDLL`；目录内按 `""`（根）、`app`、`core`、`doc`、`tools` 顺序找
+`libCalcManager.so` 的同名依赖。`hdll_install`（Linux 版）与 Windows 版同名同义：
+
+| 选项 | 说明 |
+| --- | --- |
+| 无参数 | 装到现成的 `HDLL` 目录；没有则用 `$HOME/.local/share/HDLL` |
+| `--dir <路径>` | 指定安装目录（不存在则递归创建） |
+| `--source <路径>` | 安装文件来源目录（默认程序自身所在目录） |
+| `--check` | 只核对：目录、文件、源目标字节数、`dlopen` + `dlsym` 真实符号逐项检查 |
+| `--set-env user\|machine\|none` | 把 `HDLL` 写进 `~/.profile`（带 `# >>> BackendMathLibrary HDLL >>>` 标记块，可重复执行不叠加）或 `/etc/environment`（需 root） |
+| `--lang en\|zh` / `--quiet` / `--help` | 输出语言 / 静默 / 帮助 |
+
+清单落位：`libCalcManager.so` → `app/`（必需），`liblog.so` / `libconfig.so` → `core/`，
+`libtmmf.so` / `liblerf.so` → `tools/`（有源文件才装，没有则跳过并说明），
+`resources/cmd/{en.lerf,zh.lerf,calc_memo.tmmf}` → `app/resources/cmd/`。
+退出码：`0` 全部通过 / `1` 用法或 IO 错误 / `2` 核对未通过。
+
 ## 下载
 
-预编译的 64 位产物随每个 [Release](https://github.com/hxr431023/BackendMathLibrary/releases) 发布，
-作为发布附件提供。v0.7 的附件共 11 个：
+预编译产物随每个 [Release](https://github.com/hxr431023/BackendMathLibrary/releases) 发布，作为发布附件提供。
+v0.8 起同一页面同时提供 **Windows（x86_64）** 与 **Linux（x86_64）** 两套产物。
 
 | 附件 | 说明 |
 | --- | --- |
@@ -338,5 +434,17 @@ cm_cmp_free(c);
 - **HDLL 法（多项目共用一份）**：把 `hdll_install.exe` 与 4 个依赖 DLL 放在一起，
   运行 `hdll_install.exe --set-env user`——依赖会被铺进 `%HDLL%`（默认 `%LOCALAPPDATA%\HDLL`）
   的分组子目录并逐个核对，之后任何程序调用本库都优先从那里取。
+
+Linux（v0.8 新增）：
+
+| 附件 | 说明 |
+| --- | --- |
+| `BackendMathLibrary-linux-x86_64-v0.8.tar.gz` | 开箱即用包（平铺一层）：`libCalcManager.so` + `resources/cmd/*` + `hdll_install` + `README.linux.txt` |
+| `libCalcManager.so` | Linux 主库（自包含，只依赖 libstdc++/libm/libc；无 4 个 Go 依赖的 Linux 版） |
+| `hdll_install-linux-x86_64` | HDLL 安装 / 核对程序（Linux 版；与 Windows 的 `hdll_install.exe` 分开命名） |
+| `en.lerf` / `zh.lerf` / `calc_memo.tmmf` | 与 Windows 版共用同一份数据文件（格式完全一致） |
+
+Linux 用法：解包后 `./hdll_install --dir /opt/HDLL --set-env user`，再按需
+`export LD_LIBRARY_PATH=/opt/HDLL/app:$LD_LIBRARY_PATH`（或链接时加 `-Wl,-rpath`）。
 
 Release 页面同时附带 GitHub 自动生成的源码 zip/tar.gz。

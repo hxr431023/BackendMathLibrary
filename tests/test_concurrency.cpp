@@ -3,7 +3,7 @@
 // Ratpak's constants and the wrapper's radix/precision are thread_local, so each
 // thread computes independently. This test asserts every thread gets correct
 // results, proving real parallel use (not serialized).
-#include <windows.h>
+#include "host_platform.h"
 #include <thread>
 #include <vector>
 #include <cwchar>

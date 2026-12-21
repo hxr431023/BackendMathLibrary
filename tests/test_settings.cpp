@@ -2,7 +2,7 @@
 // test_settings.cpp — asserts the runtime settings: bundled log.dll logging switch,
 // output format (radix / precision / notation) and the TMMF persistence behind them.
 // No absolute library path is used: log.dll is taken from CalcManager.dll's own folder.
-#include <windows.h>
+#include "host_platform.h"
 #include <cstdio>
 #include <cwchar>
 #include <cstring>

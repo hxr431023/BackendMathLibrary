@@ -2,7 +2,16 @@
 // calc_api.h — C interface for CalcManager.dll (arbitrary-precision rational core).
 // Include this header when consuming the DLL. Link against CalcManager_dll.lib.
 #pragma once
-#include <windows.h>
+#include "host_platform.h"
+
+// 导出/导入标记：Windows 用 __declspec，其他平台交给默认可见性。
+#ifndef CM_API
+#if defined(_WIN32) && !defined(CM_BUILD)
+#define CM_API __declspec(dllimport)
+#else
+#define CM_API
+#endif
+#endif
 
 // ---- Command values (original CalculatorManager::Command) ----
 #define CM_CMD_NULL     0
@@ -142,111 +151,111 @@ extern "C" {
 #endif
 
 // Initialize the engine. radix=10 for decimal, precision=digits of precision.
-__declspec(dllimport) void cm_init(unsigned int radix, int precision);
+CM_API void cm_init(unsigned int radix, int precision);
 
 // Arbitrary-precision arithmetic. All functions return a heap-allocated wide string
 // (the result), or NULL on error. Release every returned string with cm_free().
-__declspec(dllimport) wchar_t* cm_add(const wchar_t* a, const wchar_t* b);
-__declspec(dllimport) wchar_t* cm_sub(const wchar_t* a, const wchar_t* b);
-__declspec(dllimport) wchar_t* cm_mul(const wchar_t* a, const wchar_t* b);
-__declspec(dllimport) wchar_t* cm_div(const wchar_t* a, const wchar_t* b);
-__declspec(dllimport) wchar_t* cm_pow(const wchar_t* a, const wchar_t* b);
-__declspec(dllimport) wchar_t* cm_sqrt(const wchar_t* a);
+CM_API wchar_t* cm_add(const wchar_t* a, const wchar_t* b);
+CM_API wchar_t* cm_sub(const wchar_t* a, const wchar_t* b);
+CM_API wchar_t* cm_mul(const wchar_t* a, const wchar_t* b);
+CM_API wchar_t* cm_div(const wchar_t* a, const wchar_t* b);
+CM_API wchar_t* cm_pow(const wchar_t* a, const wchar_t* b);
+CM_API wchar_t* cm_sqrt(const wchar_t* a);
 
 // Transcendental & misc (all arbitrary precision, radians for trig)
-__declspec(dllimport) wchar_t* cm_sin(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_cos(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_tan(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_asin(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_acos(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_atan(const wchar_t* a);
+CM_API wchar_t* cm_sin(const wchar_t* a);
+CM_API wchar_t* cm_cos(const wchar_t* a);
+CM_API wchar_t* cm_tan(const wchar_t* a);
+CM_API wchar_t* cm_asin(const wchar_t* a);
+CM_API wchar_t* cm_acos(const wchar_t* a);
+CM_API wchar_t* cm_atan(const wchar_t* a);
 // Degree-mode trig (arbitrary precision, angles in degrees)
-__declspec(dllimport) wchar_t* cm_sin_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_cos_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_tan_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_asin_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_acos_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_atan_deg(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_ln(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_log10(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_exp(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_fact(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_abs(const wchar_t* a);
-__declspec(dllimport) wchar_t* cm_int(const wchar_t* a);
+CM_API wchar_t* cm_sin_deg(const wchar_t* a);
+CM_API wchar_t* cm_cos_deg(const wchar_t* a);
+CM_API wchar_t* cm_tan_deg(const wchar_t* a);
+CM_API wchar_t* cm_asin_deg(const wchar_t* a);
+CM_API wchar_t* cm_acos_deg(const wchar_t* a);
+CM_API wchar_t* cm_atan_deg(const wchar_t* a);
+CM_API wchar_t* cm_ln(const wchar_t* a);
+CM_API wchar_t* cm_log10(const wchar_t* a);
+CM_API wchar_t* cm_exp(const wchar_t* a);
+CM_API wchar_t* cm_fact(const wchar_t* a);
+CM_API wchar_t* cm_abs(const wchar_t* a);
+CM_API wchar_t* cm_int(const wchar_t* a);
 
 // Release a string previously returned by any cm_* function.
-__declspec(dllimport) void cm_free(wchar_t* p);
+CM_API void cm_free(wchar_t* p);
 
 // ---- Full-engine interface (original CalculatorManager) ----
 // Handles are opaque; create with cm_engine_new, release with cm_engine_free.
-__declspec(dllimport) void* cm_engine_new(void);
-__declspec(dllimport) void cm_engine_free(void* h);
-__declspec(dllimport) void cm_engine_reset(void* h, int clearMemory);
+CM_API void* cm_engine_new(void);
+CM_API void cm_engine_free(void* h);
+CM_API void cm_engine_reset(void* h, int clearMemory);
 // Send any calculator command (use the CM_CMD_* / CM_MODE_* macros above).
-__declspec(dllimport) void cm_engine_send_command(void* h, int command);
+CM_API void cm_engine_send_command(void* h, int command);
 // Standard mode was removed: engine is scientific (operator precedence) by default.
-__declspec(dllimport) void cm_engine_set_scientific_mode(void* h);
-__declspec(dllimport) void cm_engine_set_programmer_mode(void* h);
+CM_API void cm_engine_set_scientific_mode(void* h);
+CM_API void cm_engine_set_programmer_mode(void* h);
 
 // --- state queries (pointers are valid until the next command) ---
-__declspec(dllimport) const wchar_t* cm_engine_get_display(void* h);
-__declspec(dllimport) int cm_engine_is_error(void* h);
-__declspec(dllimport) const wchar_t* cm_engine_get_expression(void* h);
-__declspec(dllimport) unsigned int cm_engine_parenthesis_count(void* h);
-__declspec(dllimport) int cm_engine_is_input_empty(void* h);
-__declspec(dllimport) int cm_engine_is_recording(void* h);
-__declspec(dllimport) int cm_engine_degree_mode(void* h);
-__declspec(dllimport) int cm_engine_input_changed(void* h);
+CM_API const wchar_t* cm_engine_get_display(void* h);
+CM_API int cm_engine_is_error(void* h);
+CM_API const wchar_t* cm_engine_get_expression(void* h);
+CM_API unsigned int cm_engine_parenthesis_count(void* h);
+CM_API int cm_engine_is_input_empty(void* h);
+CM_API int cm_engine_is_recording(void* h);
+CM_API int cm_engine_degree_mode(void* h);
+CM_API int cm_engine_input_changed(void* h);
 
 // --- radix / precision ---
-__declspec(dllimport) void cm_engine_set_radix(void* h, int radix); // CM_RADIX_*
-__declspec(dllimport) wchar_t* cm_engine_get_result_for_radix(void* h, unsigned int radix, int precision, int groupDigits);
-__declspec(dllimport) void cm_engine_set_precision(void* h, int precision);
-__declspec(dllimport) void cm_engine_update_max_int_digits(void* h);
-__declspec(dllimport) wchar_t cm_engine_decimal_separator(void* h);
+CM_API void cm_engine_set_radix(void* h, int radix); // CM_RADIX_*
+CM_API wchar_t* cm_engine_get_result_for_radix(void* h, unsigned int radix, int precision, int groupDigits);
+CM_API void cm_engine_set_precision(void* h, int precision);
+CM_API void cm_engine_update_max_int_digits(void* h);
+CM_API wchar_t cm_engine_decimal_separator(void* h);
 
 // --- memory ---
-__declspec(dllimport) void cm_engine_memorize(void* h);
-__declspec(dllimport) void cm_engine_memory_load(void* h, unsigned int index);
-__declspec(dllimport) void cm_engine_memory_add(void* h, unsigned int index);
-__declspec(dllimport) void cm_engine_memory_subtract(void* h, unsigned int index);
-__declspec(dllimport) void cm_engine_memory_clear(void* h, unsigned int index);
-__declspec(dllimport) void cm_engine_memory_clear_all(void* h);
-__declspec(dllimport) int cm_engine_memory_count(void* h);
-__declspec(dllimport) const wchar_t* cm_engine_memory_get(void* h, unsigned int index);
+CM_API void cm_engine_memorize(void* h);
+CM_API void cm_engine_memory_load(void* h, unsigned int index);
+CM_API void cm_engine_memory_add(void* h, unsigned int index);
+CM_API void cm_engine_memory_subtract(void* h, unsigned int index);
+CM_API void cm_engine_memory_clear(void* h, unsigned int index);
+CM_API void cm_engine_memory_clear_all(void* h);
+CM_API int cm_engine_memory_count(void* h);
+CM_API const wchar_t* cm_engine_memory_get(void* h, unsigned int index);
 
 // --- history ---
-__declspec(dllimport) int cm_engine_history_count(void* h);
-__declspec(dllimport) wchar_t* cm_engine_history_item(void* h, unsigned int index); // "expr = result", free with cm_free
-__declspec(dllimport) int cm_engine_history_remove(void* h, unsigned int index);
-__declspec(dllimport) void cm_engine_history_clear(void* h);
-__declspec(dllimport) unsigned long long cm_engine_history_maxsize(void* h);
-__declspec(dllimport) void cm_engine_set_history_load_mode(void* h, int enabled);
+CM_API int cm_engine_history_count(void* h);
+CM_API wchar_t* cm_engine_history_item(void* h, unsigned int index); // "expr = result", free with cm_free
+CM_API int cm_engine_history_remove(void* h, unsigned int index);
+CM_API void cm_engine_history_clear(void* h);
+CM_API unsigned long long cm_engine_history_maxsize(void* h);
+CM_API void cm_engine_set_history_load_mode(void* h, int enabled);
 
 // ---- Unit converter (original UnitConverter) ----
-__declspec(dllimport) void* cm_unit_new(void);
-__declspec(dllimport) void cm_unit_free(void* h);
-__declspec(dllimport) int cm_unit_category_count(void* h);
-__declspec(dllimport) const wchar_t* cm_unit_category_name(void* h, int idx);
-__declspec(dllimport) void cm_unit_set_category(void* h, int idx);
-__declspec(dllimport) int cm_unit_current_category_id(void* h);
-__declspec(dllimport) int cm_unit_unit_count(void* h);
-__declspec(dllimport) const wchar_t* cm_unit_unit_name(void* h, int idx);
-__declspec(dllimport) const wchar_t* cm_unit_unit_abbrev(void* h, int idx);
+CM_API void* cm_unit_new(void);
+CM_API void cm_unit_free(void* h);
+CM_API int cm_unit_category_count(void* h);
+CM_API const wchar_t* cm_unit_category_name(void* h, int idx);
+CM_API void cm_unit_set_category(void* h, int idx);
+CM_API int cm_unit_current_category_id(void* h);
+CM_API int cm_unit_unit_count(void* h);
+CM_API const wchar_t* cm_unit_unit_name(void* h, int idx);
+CM_API const wchar_t* cm_unit_unit_abbrev(void* h, int idx);
 // One-step convert value (in from unit idx) into to unit idx, no state change.
-__declspec(dllimport) const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value);
+CM_API const wchar_t* cm_unit_convert(void* h, int catIdx, int fromIdx, int toIdx, const wchar_t* value);
 
 // ---- Comparison zone (array in / array out) ----
 // Input and output are both lists (arrays) of wide strings. Each result item is "key=value".
-__declspec(dllimport) void* cm_cmp_new(void);
-__declspec(dllimport) void cm_cmp_free(void* h);
+CM_API void* cm_cmp_new(void);
+CM_API void cm_cmp_free(void* h);
 // Compare plain numbers: inputs = {a, b, ...}. Returns result-item count (0 = failure).
-__declspec(dllimport) int cm_cmp_compare(void* h, const wchar_t** inputs, int n);
+CM_API int cm_cmp_compare(void* h, const wchar_t** inputs, int n);
 // Compare quantities with units: inputs = {"1 kg", "500 g", ...}. Units are unified to the
 // first input's unit, stripped, then compared. Returns result-item count (0 = failure).
-__declspec(dllimport) int cm_cmp_compare_units(void* h, const wchar_t** inputs, int n);
+CM_API int cm_cmp_compare_units(void* h, const wchar_t** inputs, int n);
 // Result items of the last comparison (valid until the next compare call).
-__declspec(dllimport) const wchar_t* cm_cmp_item(void* h, int idx);
+CM_API const wchar_t* cm_cmp_item(void* h, int idx);
 
 // ---- Settings (TMMF) & language (LERF) ----
 // Native dependencies (log.dll, config.dll, tmmf.dll, lerf.dll) are resolved through
@@ -257,53 +266,53 @@ __declspec(dllimport) const wchar_t* cm_cmp_item(void* h, int idx);
 // Call once before any other call; safe to call repeatedly.
 // Returns 1 when config.dll is usable, 0 when it is absent (everything degrades to
 // a no-op, the arithmetic API keeps working).
-__declspec(dllimport) int cm_native_init(void);
+CM_API int cm_native_init(void);
 
 // Runtime output settings: radix (2/8/10/16), precision (digits) and notation
 // (0 = plain, 1 = scientific). Applies to the calling thread and is persisted in
 // the TMMF settings file.
-__declspec(dllimport) void cm_set_output_format(unsigned int radix, int precision, int scientific);
+CM_API void cm_set_output_format(unsigned int radix, int precision, int scientific);
 
 // Logging: cm_log_start loads log.dll through the same resolution, cm_log_stop
 // flushes it, cm_set_log_enabled turns recording on/off (the cache still works).
-__declspec(dllimport) int cm_log_start(void);
-__declspec(dllimport) void cm_log_stop(void);
-__declspec(dllimport) void cm_set_log_enabled(int enable);
+CM_API int cm_log_start(void);
+CM_API void cm_log_stop(void);
+CM_API void cm_set_log_enabled(int enable);
 
 // Directory CalcManager.dll was loaded from (UTF-8, do not free).
-__declspec(dllimport) const char* cm_module_dir(void);
+CM_API const char* cm_module_dir(void);
 
 // ---- dependency resolution status ----
 // Root of the shared HDLL tree, UTF-8 and empty when no variable names an existing
 // directory. cm_dep_root_ready is 1 in that case, 0 otherwise.
-__declspec(dllimport) const char* cm_dep_root(void);
-__declspec(dllimport) int cm_dep_root_ready(void);
+CM_API const char* cm_dep_root(void);
+CM_API int cm_dep_root_ready(void);
 
 // Full path a dependency DLL resolves to (UTF-8), returns the byte count written or
 // -1 when the file is nowhere. cm_dep_ready reports presence as 1/0, and
 // cm_dep_source says which half served it: 1 = HDLL tree, 0 = module directory,
 // -1 = missing. Use these to find out which copy a process is actually running.
-__declspec(dllimport) int cm_dep_path(const char* name, char* out, int size);
-__declspec(dllimport) int cm_dep_ready(const char* name);
-__declspec(dllimport) int cm_dep_source(const char* name);
+CM_API int cm_dep_path(const char* name, char* out, int size);
+CM_API int cm_dep_ready(const char* name);
+CM_API int cm_dep_source(const char* name);
 
 // Settings are persisted by config.dll as TMMF (key=value). cm_settings_get writes
 // the value into out and returns a status code (non-negative on success, negative
 // when config.dll is unavailable). Read the value from out, never from the return.
 // cm_settings_set only changes memory; call cm_settings_save to write the file.
-__declspec(dllimport) int cm_settings_get(const char* key, char* out, int size);
-__declspec(dllimport) int cm_settings_set(const char* key, const char* value);
-__declspec(dllimport) int cm_settings_save(void);
+CM_API int cm_settings_get(const char* key, char* out, int size);
+CM_API int cm_settings_set(const char* key, const char* value);
+CM_API int cm_settings_save(void);
 
 // Switch the language table between "en" and "zh" (resources\cmd\<lang>.lerf)
 // and persist it through config.dll.
-__declspec(dllimport) int cm_set_language(const char* lang);
-__declspec(dllimport) const char* cm_get_language(void);
+CM_API int cm_set_language(const char* lang);
+CM_API const char* cm_get_language(void);
 
 // Localized message by id, UTF-8 / wide. Falls back to the id itself when the
 // table has no such entry; the returned pointer is valid until the next call.
-__declspec(dllimport) const char* cm_msg(const char* id);
-__declspec(dllimport) const wchar_t* cm_msg_w(const char* id);
+CM_API const char* cm_msg(const char* id);
+CM_API const wchar_t* cm_msg_w(const char* id);
 
 // ---- 计算规律及答案 / Calculation rules and answers (TMMF) ----
 // A table of expression -> answer pairs. A hit means the answer is already known
@@ -319,53 +328,53 @@ __declspec(dllimport) const wchar_t* cm_msg_w(const char* id);
 // operators become ASCII, ×/÷/− become *, /, -, and letters are lowercased.
 // cm_memo_normalize exposes that same function so a host can display the key.
 
-#define CM_VERSION      "0.7"
+#define CM_VERSION      "0.8"
 #define CM_MEMO_BASELINE "calc_memo.tmmf"
 #define CM_MEMO_RUNTIME  "calc_memo.user.tmmf"
 
 // Load both tables; returns the entry count. Safe to call repeatedly.
-__declspec(dllimport) int cm_memo_init(void);
+CM_API int cm_memo_init(void);
 // Discard memory and read the files again.
-__declspec(dllimport) int cm_memo_reload(void);
-__declspec(dllimport) int cm_memo_count(void);
+CM_API int cm_memo_reload(void);
+CM_API int cm_memo_count(void);
 
 // Lookup by expression (UTF-8, any spacing/width). Returns the reused answer, or
 // NULL on a miss. The pointer is valid until the next cm_memo_answer call.
-__declspec(dllimport) const char* cm_memo_answer(const char* expr);
+CM_API const char* cm_memo_answer(const char* expr);
 // Same lookup with a caller buffer: 1 = hit (answer copied into out), 0 = miss.
-__declspec(dllimport) int cm_memo_lookup(const char* expr, char* out, int size);
+CM_API int cm_memo_lookup(const char* expr, char* out, int size);
 
 // Record an answer (runtime table). 0 = stored (or already known).
-__declspec(dllimport) int cm_memo_store(const char* expr, const char* answer);
+CM_API int cm_memo_store(const char* expr, const char* answer);
 // Drop one entry. 0 = removed.
-__declspec(dllimport) int cm_memo_forget(const char* expr);
+CM_API int cm_memo_forget(const char* expr);
 // Write the runtime table to calc_memo.user.tmmf. 0 = written.
-__declspec(dllimport) int cm_memo_save(void);
+CM_API int cm_memo_save(void);
 // Empty the runtime table only; baseline entries stay.
-__declspec(dllimport) void cm_memo_clear_runtime(void);
+CM_API void cm_memo_clear_runtime(void);
 
 // Canonical key of an expression, written into out (UTF-8).
-__declspec(dllimport) int cm_memo_normalize(const char* expr, char* out, int size);
+CM_API int cm_memo_normalize(const char* expr, char* out, int size);
 // File path of the table: which = 0 baseline, 1 runtime.
-__declspec(dllimport) const char* cm_memo_path(int which);
+CM_API const char* cm_memo_path(int which);
 // Enumerate entries. idx starts at 0 over baseline, then continues into runtime.
 // Returns 1 when idx exists; buffer arguments may be NULL.
-__declspec(dllimport) int cm_memo_item(int idx, char* exprOut, int exprSize,
+CM_API int cm_memo_item(int idx, char* exprOut, int exprSize,
                                        char* answerOut, int answerSize,
                                        int* hits, int* runtime);
 // How many lookups this entry answered, or -1 when the expression is unknown.
-__declspec(dllimport) int cm_memo_hits(const char* expr);
+CM_API int cm_memo_hits(const char* expr);
 
 // While on (the default), every CM_CMD_EQU that produces a result is recorded
 // into the runtime table. Turn it off to keep the table read-only.
-__declspec(dllimport) void cm_memo_set_auto_store(int on);
-__declspec(dllimport) int cm_memo_get_auto_store(void);
+CM_API void cm_memo_set_auto_store(int on);
+CM_API int cm_memo_get_auto_store(void);
 
 // Ask the table before sending CM_CMD_EQU: reads the engine's current expression,
 // normalizes it and looks it up. 1 = known answer copied into out (the host may
 // show it without evaluating), 0 = unknown, send CM_CMD_EQU as usual. The engine
 // state is not modified either way, so a host can also ignore the answer.
-__declspec(dllimport) int cm_engine_memo_suggest(void* h, char* out, int size);
+CM_API int cm_engine_memo_suggest(void* h, char* out, int size);
 
 #ifdef __cplusplus
 }

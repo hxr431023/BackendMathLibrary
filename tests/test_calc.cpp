@@ -1,34 +1,36 @@
 // test_calc.cpp — loads CalcManager.dll via import lib and sanity-checks the C API.
+#include "host_platform.h"
+
 #include <cstdio>
 #include <cwchar>
 #include <cstring>
 
 extern "C"
 {
-    __declspec(dllimport) void cm_init(unsigned int radix, int precision);
-    __declspec(dllimport) wchar_t* cm_add(const wchar_t* a, const wchar_t* b);
-    __declspec(dllimport) wchar_t* cm_sub(const wchar_t* a, const wchar_t* b);
-    __declspec(dllimport) wchar_t* cm_mul(const wchar_t* a, const wchar_t* b);
-    __declspec(dllimport) wchar_t* cm_div(const wchar_t* a, const wchar_t* b);
-    __declspec(dllimport) wchar_t* cm_pow(const wchar_t* a, const wchar_t* b);
-    __declspec(dllimport) wchar_t* cm_sqrt(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_sin(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_cos(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_tan(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_asin(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_acos(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_atan(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_ln(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_log10(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_exp(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_fact(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_abs(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_int(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_sin_deg(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_cos_deg(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_tan_deg(const wchar_t* a);
-    __declspec(dllimport) wchar_t* cm_atan_deg(const wchar_t* a);
-    __declspec(dllimport) void cm_free(wchar_t* p);
+    CM_API void cm_init(unsigned int radix, int precision);
+    CM_API wchar_t* cm_add(const wchar_t* a, const wchar_t* b);
+    CM_API wchar_t* cm_sub(const wchar_t* a, const wchar_t* b);
+    CM_API wchar_t* cm_mul(const wchar_t* a, const wchar_t* b);
+    CM_API wchar_t* cm_div(const wchar_t* a, const wchar_t* b);
+    CM_API wchar_t* cm_pow(const wchar_t* a, const wchar_t* b);
+    CM_API wchar_t* cm_sqrt(const wchar_t* a);
+    CM_API wchar_t* cm_sin(const wchar_t* a);
+    CM_API wchar_t* cm_cos(const wchar_t* a);
+    CM_API wchar_t* cm_tan(const wchar_t* a);
+    CM_API wchar_t* cm_asin(const wchar_t* a);
+    CM_API wchar_t* cm_acos(const wchar_t* a);
+    CM_API wchar_t* cm_atan(const wchar_t* a);
+    CM_API wchar_t* cm_ln(const wchar_t* a);
+    CM_API wchar_t* cm_log10(const wchar_t* a);
+    CM_API wchar_t* cm_exp(const wchar_t* a);
+    CM_API wchar_t* cm_fact(const wchar_t* a);
+    CM_API wchar_t* cm_abs(const wchar_t* a);
+    CM_API wchar_t* cm_int(const wchar_t* a);
+    CM_API wchar_t* cm_sin_deg(const wchar_t* a);
+    CM_API wchar_t* cm_cos_deg(const wchar_t* a);
+    CM_API wchar_t* cm_tan_deg(const wchar_t* a);
+    CM_API wchar_t* cm_atan_deg(const wchar_t* a);
+    CM_API void cm_free(wchar_t* p);
 }
 
 int main()

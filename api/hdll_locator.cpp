@@ -109,10 +109,10 @@ std::string hdll_path(const char* leaf)
         std::string candidate = r;
         const char* sub = kSubdirs[i];
         if (sub[0]) {
-            candidate += "\\";
+            candidate += BM_SEP;
             candidate += sub;
         }
-        candidate += "\\";
+        candidate += BM_SEP;
         candidate += leaf;
         if (is_file(candidate)) return candidate;
     }
@@ -136,7 +136,7 @@ std::string find_dll(const char* leaf, const char* fallback_dir)
     if (fallback_dir && *fallback_dir) {
         std::string local = fallback_dir;
         local = trim_trailing_slash(local);
-        local += "\\";
+        local += BM_SEP;
         local += leaf;
         if (is_file(local)) {
             t_source = 0;

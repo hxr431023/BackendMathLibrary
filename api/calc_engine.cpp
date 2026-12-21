@@ -167,7 +167,7 @@ struct CMEngine
 
 extern "C"
 {
-    __declspec(dllexport) void* cm_engine_new(void)
+    CM_API_EXPORT void* cm_engine_new(void)
     {
         try
         {
@@ -181,7 +181,7 @@ extern "C"
         catch (...) { return nullptr; }
     }
 
-    __declspec(dllexport) void cm_engine_free(void* h)
+    CM_API_EXPORT void cm_engine_free(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e) return;
@@ -191,14 +191,14 @@ extern "C"
         delete e;
     }
 
-    __declspec(dllexport) void cm_engine_reset(void* h, int clearMemory)
+    CM_API_EXPORT void cm_engine_reset(void* h, int clearMemory)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->mgr) return;
         try { e->mgr->Reset(clearMemory != 0); } catch (...) {}
     }
 
-    __declspec(dllexport) void cm_engine_send_command(void* h, int command)
+    CM_API_EXPORT void cm_engine_send_command(void* h, int command)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->mgr) return;
@@ -216,7 +216,7 @@ extern "C"
     // The expression token list ends at the last operator while the last operand
     // is still only on the primary display, so "7 +" plus the display "9" is
     // tried as well — that is what the completed key would look like.
-    __declspec(dllexport) int cm_engine_memo_suggest(void* h, char* out, int size)
+    CM_API_EXPORT int cm_engine_memo_suggest(void* h, char* out, int size)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->display || !out || size <= 0) return 0;
@@ -243,54 +243,54 @@ extern "C"
         return cm_memo_lookup(combined.c_str(), out, size);
     }
 
-    __declspec(dllexport) void cm_engine_set_scientific_mode(void* h)
+    CM_API_EXPORT void cm_engine_set_scientific_mode(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->SetScientificMode(); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_set_programmer_mode(void* h)
+    CM_API_EXPORT void cm_engine_set_programmer_mode(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->SetProgrammerMode(); } catch (...) {} }
     }
 
     // --- state queries ---
-    __declspec(dllexport) const wchar_t* cm_engine_get_display(void* h)
+    CM_API_EXPORT const wchar_t* cm_engine_get_display(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->display) ? e->display->display.c_str() : L"";
     }
-    __declspec(dllexport) int cm_engine_is_error(void* h)
+    CM_API_EXPORT int cm_engine_is_error(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->display && e->display->isError) ? 1 : 0;
     }
-    __declspec(dllexport) const wchar_t* cm_engine_get_expression(void* h)
+    CM_API_EXPORT const wchar_t* cm_engine_get_expression(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->display) ? e->display->expression.c_str() : L"";
     }
-    __declspec(dllexport) unsigned int cm_engine_parenthesis_count(void* h)
+    CM_API_EXPORT unsigned int cm_engine_parenthesis_count(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->display) ? e->display->parenthesis : 0;
     }
-    __declspec(dllexport) int cm_engine_is_input_empty(void* h)
+    CM_API_EXPORT int cm_engine_is_input_empty(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? (e->mgr->IsInputEmpty() ? 1 : 0) : 0;
     }
-    __declspec(dllexport) int cm_engine_is_recording(void* h)
+    CM_API_EXPORT int cm_engine_is_recording(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? (e->mgr->IsEngineRecording() ? 1 : 0) : 0;
     }
-    __declspec(dllexport) int cm_engine_degree_mode(void* h)
+    CM_API_EXPORT int cm_engine_degree_mode(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? static_cast<int>(e->mgr->GetCurrentDegreeMode()) : 0;
     }
-    __declspec(dllexport) int cm_engine_input_changed(void* h)
+    CM_API_EXPORT int cm_engine_input_changed(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->display) return 0;
@@ -300,12 +300,12 @@ extern "C"
     }
 
     // --- radix / precision ---
-    __declspec(dllexport) void cm_engine_set_radix(void* h, int radix)
+    CM_API_EXPORT void cm_engine_set_radix(void* h, int radix)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->SetRadix(static_cast<RadixType>(radix)); } catch (...) {} }
     }
-    __declspec(dllexport) wchar_t* cm_engine_get_result_for_radix(void* h, unsigned int radix, int precision, int groupDigits)
+    CM_API_EXPORT wchar_t* cm_engine_get_result_for_radix(void* h, unsigned int radix, int precision, int groupDigits)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->mgr) return nullptr;
@@ -316,59 +316,59 @@ extern "C"
         wcscpy_s(out, s.size() + 1, s.c_str());
         return out;
     }
-    __declspec(dllexport) void cm_engine_set_precision(void* h, int precision)
+    CM_API_EXPORT void cm_engine_set_precision(void* h, int precision)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->SetPrecision(precision); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_update_max_int_digits(void* h)
+    CM_API_EXPORT void cm_engine_update_max_int_digits(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->UpdateMaxIntDigits(); } catch (...) {} }
     }
-    __declspec(dllexport) wchar_t cm_engine_decimal_separator(void* h)
+    CM_API_EXPORT wchar_t cm_engine_decimal_separator(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? e->mgr->DecimalSeparator() : L'.';
     }
 
     // --- memory ---
-    __declspec(dllexport) void cm_engine_memorize(void* h)
+    CM_API_EXPORT void cm_engine_memorize(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizeNumber(); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_memory_load(void* h, unsigned int i)
+    CM_API_EXPORT void cm_engine_memory_load(void* h, unsigned int i)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizedNumberLoad(i); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_memory_add(void* h, unsigned int i)
+    CM_API_EXPORT void cm_engine_memory_add(void* h, unsigned int i)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizedNumberAdd(i); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_memory_subtract(void* h, unsigned int i)
+    CM_API_EXPORT void cm_engine_memory_subtract(void* h, unsigned int i)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizedNumberSubtract(i); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_memory_clear(void* h, unsigned int i)
+    CM_API_EXPORT void cm_engine_memory_clear(void* h, unsigned int i)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizedNumberClear(i); } catch (...) {} }
     }
-    __declspec(dllexport) void cm_engine_memory_clear_all(void* h)
+    CM_API_EXPORT void cm_engine_memory_clear_all(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->MemorizedNumberClearAll(); } catch (...) {} }
     }
-    __declspec(dllexport) int cm_engine_memory_count(void* h)
+    CM_API_EXPORT int cm_engine_memory_count(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->display) ? static_cast<int>(e->display->memory.size()) : 0;
     }
-    __declspec(dllexport) const wchar_t* cm_engine_memory_get(void* h, unsigned int i)
+    CM_API_EXPORT const wchar_t* cm_engine_memory_get(void* h, unsigned int i)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->display || i >= e->display->memory.size()) return L"";
@@ -376,12 +376,12 @@ extern "C"
     }
 
     // --- history ---
-    __declspec(dllexport) int cm_engine_history_count(void* h)
+    CM_API_EXPORT int cm_engine_history_count(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? static_cast<int>(e->mgr->GetHistoryItems().size()) : 0;
     }
-    __declspec(dllexport) wchar_t* cm_engine_history_item(void* h, unsigned int idx)
+    CM_API_EXPORT wchar_t* cm_engine_history_item(void* h, unsigned int idx)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (!e || !e->mgr) return nullptr;
@@ -392,23 +392,23 @@ extern "C"
         wcscpy_s(out, s.size() + 1, s.c_str());
         return out;
     }
-    __declspec(dllexport) int cm_engine_history_remove(void* h, unsigned int idx)
+    CM_API_EXPORT int cm_engine_history_remove(void* h, unsigned int idx)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr && e->mgr->RemoveHistoryItem(idx)) ? 1 : 0;
     }
-    __declspec(dllexport) void cm_engine_history_clear(void* h)
+    CM_API_EXPORT void cm_engine_history_clear(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->ClearHistory(); } catch (...) {} }
     }
-    __declspec(dllexport) unsigned long long cm_engine_history_maxsize(void* h)
+    CM_API_EXPORT unsigned long long cm_engine_history_maxsize(void* h)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         return (e && e->mgr) ? static_cast<unsigned long long>(e->mgr->MaxHistorySize()) : 0;
     }
 
-    __declspec(dllexport) void cm_engine_set_history_load_mode(void* h, int enabled)
+    CM_API_EXPORT void cm_engine_set_history_load_mode(void* h, int enabled)
     {
         CMEngine* e = static_cast<CMEngine*>(h);
         if (e && e->mgr) { try { e->mgr->SetInHistoryItemLoadMode(enabled != 0); } catch (...) {} }

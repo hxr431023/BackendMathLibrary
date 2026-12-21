@@ -12,6 +12,7 @@
 
 #include "native_runtime.h"
 #include "hdll_locator.h"
+#include "host_builtin.h"
 
 #include <cstring>
 #include <map>
@@ -46,16 +47,16 @@ namespace {
 
 extern "C" {
 
-__declspec(dllexport) int cm_native_init();  // defined below
+CM_API_EXPORT int cm_native_init();  // defined below
 
 // Kept because calc_log.cpp resolves its log directory through this name.
-__declspec(dllexport) const char* calc_module_dir()
+CM_API_EXPORT const char* calc_module_dir()
 {
     return bm_runtime::module_dir();
 }
 
 // Public alias of the same value (declared in calc_api.h).
-__declspec(dllexport) const char* cm_module_dir()
+CM_API_EXPORT const char* cm_module_dir()
 {
     return bm_runtime::module_dir();
 }
@@ -71,18 +72,18 @@ HMODULE calc_load_dependency(const char* name)
 
 // Root of the shared HDLL tree, empty when no HDLL/HDLL_DIR/MD_HDLL variable
 // names an existing directory.
-__declspec(dllexport) const char* cm_dep_root()
+CM_API_EXPORT const char* cm_dep_root()
 {
     return bm_hdll::root();
 }
 
-__declspec(dllexport) int cm_dep_root_ready()
+CM_API_EXPORT int cm_dep_root_ready()
 {
     return bm_hdll::root_ready();
 }
 
 // Full path a dependency resolves to, UTF-8, -1 when it is nowhere.
-__declspec(dllexport) int cm_dep_path(const char* name, char* out, int size)
+CM_API_EXPORT int cm_dep_path(const char* name, char* out, int size)
 {
     if (!name || !out || size <= 0) return -1;
     out[0] = '\0';
@@ -96,18 +97,26 @@ __declspec(dllexport) int cm_dep_path(const char* name, char* out, int size)
 }
 
 // 1 when the dependency is present, 0 when it is missing.
-__declspec(dllexport) int cm_dep_ready(const char* name)
+CM_API_EXPORT int cm_dep_ready(const char* name)
 {
     if (!name) return 0;
-    return bm_runtime::dependency_path(name).empty() ? 0 : 1;
+    // 外部库存在时以它为准；不存在但内置实现顶上时同样算“可用”，
+    // 只是来源是内置（cm_dep_source 返回 2），宿主据此区分。
+    if (!bm_runtime::dependency_path(name).empty()) return 1;
+    // settings_init 是幂等的：第一次调用会读表，之后再调直接返回结果。
+    if (std::strcmp(name, BM_DEP_NAME("config")) == 0) return bm_runtime::settings_init() ? 1 : 0;
+    if (std::strcmp(name, BM_DEP_NAME("log")) == 0) return bm_builtin::log_ready() ? 1 : 0;
+    return 0;
 }
 
 // Which copy served the lookup: 1 = HDLL tree, 0 = module directory, -1 = missing.
-__declspec(dllexport) int cm_dep_source(const char* name)
+CM_API_EXPORT int cm_dep_source(const char* name)
 {
     if (!name) return -1;
-    if (bm_runtime::dependency_path(name).empty()) return -1;
-    return bm_runtime::last_dependency_source();
+    if (!bm_runtime::dependency_path(name).empty()) return bm_runtime::last_dependency_source();
+    // 2 = 没有外部库，用的是内置实现（Linux 上是常态）。
+    if (cm_dep_ready(name)) return 2;
+    return -1;
 }
 
 // Internal settings helpers used by calc_api.cpp (not exported as cm_*).
@@ -126,20 +135,20 @@ extern void calc_log_init();
 extern void calc_log_shutdown();
 extern void calc_log_set_enabled(int enable);
 
-__declspec(dllexport) int cm_log_start()
+CM_API_EXPORT int cm_log_start()
 {
     cm_native_init();
     calc_log_init();
     return 0;
 }
 
-__declspec(dllexport) void cm_log_stop()
+CM_API_EXPORT void cm_log_stop()
 {
     calc_log_set_enabled(0);
     calc_log_shutdown();
 }
 
-__declspec(dllexport) void cm_set_log_enabled(int enable)
+CM_API_EXPORT void cm_set_log_enabled(int enable)
 {
     calc_log_init();
     calc_log_set_enabled(enable);
@@ -149,7 +158,7 @@ __declspec(dllexport) void cm_set_log_enabled(int enable)
 
 // Load the native dependencies that live next to CalcManager.dll.
 // Safe to call repeatedly; returns 1 when config.dll is usable.
-__declspec(dllexport) int cm_native_init()
+CM_API_EXPORT int cm_native_init()
 {
     if (!g_nativeInitDone) {
         g_nativeInitDone = true;
@@ -169,24 +178,24 @@ __declspec(dllexport) int cm_native_init()
 
 // ---- settings (persisted by config.dll in TMMF format) ----
 
-__declspec(dllexport) int cm_settings_get(const char* key, char* out, int size)
+CM_API_EXPORT int cm_settings_get(const char* key, char* out, int size)
 {
     return bm_runtime::settings_get(key, out, size);
 }
 
-__declspec(dllexport) int cm_settings_set(const char* key, const char* value)
+CM_API_EXPORT int cm_settings_set(const char* key, const char* value)
 {
     return bm_runtime::settings_set(key, value);
 }
 
-__declspec(dllexport) int cm_settings_save()
+CM_API_EXPORT int cm_settings_save()
 {
     return bm_runtime::settings_save();
 }
 
 // ---- language (LERF) ----
 
-__declspec(dllexport) int cm_set_language(const char* lang)
+CM_API_EXPORT int cm_set_language(const char* lang)
 {
     if (!lang) return -1;
     g_language = (std::strcmp(lang, "zh") == 0) ? "zh" : "en";
@@ -196,20 +205,20 @@ __declspec(dllexport) int cm_set_language(const char* lang)
     return 0;
 }
 
-__declspec(dllexport) const char* cm_get_language()
+CM_API_EXPORT const char* cm_get_language()
 {
     return g_language.c_str();
 }
 
 // Localized message by id, UTF-8. Falls back to the id itself.
-__declspec(dllexport) const char* cm_msg(const char* id)
+CM_API_EXPORT const char* cm_msg(const char* id)
 {
     if (g_msgTable.empty()) load_language_table();
     return bm_runtime::lerf_lookup(g_msgTable, id);
 }
 
 // Localized message by id as a wide string (caller must not free).
-__declspec(dllexport) const wchar_t* cm_msg_w(const char* id)
+CM_API_EXPORT const wchar_t* cm_msg_w(const char* id)
 {
     static std::wstring w;
     w = bm_runtime::wide_from_utf8(cm_msg(id));
